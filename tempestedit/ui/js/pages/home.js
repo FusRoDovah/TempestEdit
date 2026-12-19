@@ -22,12 +22,14 @@ function fileList(open) {
   if (!state.files.length) return [];
   const images = state.files.filter((file) => file.operations.includes('image.convert')).length;
   const moving = state.files.filter((file) => file.animated || file.kind === 'video').length;
+  const pdfs = state.files.filter((file) => file.kind === 'pdf').length;
   return [h('section', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' },
     h('div', { class: 'flex items-center justify-between gap-gutter-md' },
       h('h2', { class: 'font-headline text-headline-md' }, plural(state.files.length, 'file')),
       h('div', { class: 'flex gap-gutter-sm' },
         button('Clear', () => removeFiles(state.files.map((file) => file.path))),
         moving > 0 && button(`Open GIF & Animation (${moving})`, () => open('gif'), true),
+        pdfs > 0 && button(`Open PDF Tools (${pdfs})`, () => open('pdf'), true),
         images > 0 && button(`Edit ${plural(images, 'image')}`, () => open('image'), true))),
     h('div', { class: 'max-h-72 overflow-y-auto flex flex-col gap-gutter-xs pr-gutter-xs' },
       state.files.slice(0, SHOWN).map((file) => h('div', { class: 'flex items-center gap-gutter-md px-gutter-sm py-gutter-xs rounded-lg bg-dark-surface-container-low' },
@@ -46,9 +48,9 @@ function tools(open) {
   const matches = (...texts) => words.every((word) => texts.join(' ').toLowerCase().includes(word));
   const cards = [];
   for (const section of SECTIONS) {
-    for (const [title, text, name] of section.tools ?? []) {
+    for (const [title, text, name, part] of section.tools ?? []) {
       if (matches(title, text, section.title)) {
-        cards.push(h('button', { type: 'button', onclick: () => open(section.id), class: 'card p-gutter-md hover:!border-status-downloading/60 transition-colors duration-state-change flex flex-col gap-gutter-xs text-left' },
+        cards.push(h('button', { type: 'button', onclick: () => open(section.id, part), class: 'card p-gutter-md hover:!border-status-downloading/60 transition-colors duration-state-change flex flex-col gap-gutter-xs text-left' },
           icon(name, 'text-headline-lg status-accent-text'),
           h('span', { class: 'font-title text-title-md text-dark-on-surface' }, title),
           h('span', { class: 'text-body-sm text-dark-on-surface-variant' }, text)));

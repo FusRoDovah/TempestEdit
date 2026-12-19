@@ -51,6 +51,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 .frame[data-drop="before"] { box-shadow: -4px 0 0 -1px #C084FC; }
 .frame[data-drop="after"] { box-shadow: 4px 0 0 -1px #C084FC; }
 
+/* Pages of a PDF */
+.page { contain-intrinsic-size: 140px 156px; align-self: flex-start; }
+.file-row[data-drop="before"] { box-shadow: 0 -4px 0 -1px #C084FC; }
+.file-row[data-drop="after"] { box-shadow: 0 4px 0 -1px #C084FC; }
+
 /* Transparent areas of pictures */
 .checkered {
   background: repeating-conic-gradient(#242B2D 0% 25%, #192122 0% 50%) 0 0 / 20px 20px;

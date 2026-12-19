@@ -127,7 +127,7 @@ class JobEngine:
     def _process(self, job: Job, item: Item) -> tuple[str, str]:
         operation = operations.find(job.operation)
         work = self._temp / uuid.uuid4().hex[:12]
-        in_format, state, error = "", DONE, ""
+        in_format, out_format, state, error = "", "", DONE, ""
 
         def report(value: float) -> None:
             item.progress = value
@@ -138,12 +138,15 @@ class JobEngine:
             info = detect(item.source)
             in_format, item.before = info.format, info.size
             operation.check(info)
+            item.before = sum(file.stat().st_size for file in operation.inputs(info, job.options))
             work.mkdir(parents=True)
             result = operation.run(info, job.options, work, context)
             context.step(1)
             item.output = paths.publish(result, job.folder or item.source.parent,
-                                        item.source.stem)
-            item.after = item.output.stat().st_size
+                                        operation.name(info, job.options))
+            item.after = paths.size(item.output)
+            example = next(item.output.iterdir()) if item.output.is_dir() else item.output
+            out_format = example.suffix.lstrip(".")
         except Cancelled:
             return CANCELLED, ""
         except Exception as exc:
@@ -151,9 +154,10 @@ class JobEngine:
             state, error = FAILED, describe(exc)
         finally:
             shutil.rmtree(work, ignore_errors=True)
+        options = {key: value for key, value in job.options.items()
+                   if key not in operation.secrets}
         self._history.add(operation=job.operation, source=item.source, output=item.output,
-                          options=job.options, in_format=in_format,
-                          out_format=item.output.suffix.lstrip(".") if item.output else "",
+                          options=options, in_format=in_format, out_format=out_format,
                           before=item.before, after=item.after, status=state, error=error)
         return state, error
 

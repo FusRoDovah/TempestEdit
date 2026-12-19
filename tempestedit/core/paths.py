@@ -53,8 +53,30 @@ def claim(folder: Path, stem: str, suffix: str) -> Path:
             number += 1
 
 
+def _publish_folder(work: Path, folder: Path, name: str) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    staged = folder / f".{work.parent.name}.part"
+    try:
+        shutil.move(work, staged)  # may cross drives, so it is not atomic
+        number = 0
+        while True:
+            target = folder / (f"{name} ({number})" if number else name)
+            number += 1
+            if target.exists():
+                continue
+            try:
+                return staged.rename(target)
+            except FileExistsError:  # another job was faster
+                continue
+    except BaseException:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+
+
 def publish(work: Path, folder: Path, stem: str) -> Path:
-    """Move a finished file to its final place under a free name."""
+    """Move a finished file or folder to its final place under a free name."""
+    if work.is_dir():
+        return _publish_folder(work, folder, stem)
     target = claim(folder, stem, work.suffix)
     staged = target.with_name(f".{work.parent.name}{work.suffix}.part")
     try:
@@ -65,6 +87,10 @@ def publish(work: Path, folder: Path, stem: str) -> Path:
         target.unlink(missing_ok=True)
         raise
     return target
+
+
+def size(path: Path) -> int:
+    return folder_size(path) if path.is_dir() else path.stat().st_size
 
 
 def folder_size(folder: Path) -> int:

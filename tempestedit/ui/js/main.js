@@ -8,17 +8,18 @@ import * as historyPage from './pages/history.js';
 import * as gif from './pages/gif.js';
 import * as home from './pages/home.js';
 import * as image from './pages/image.js';
+import * as pdf from './pages/pdf.js';
 import * as planned from './pages/planned.js';
 import * as settings from './pages/settings.js';
 import { addFiles, changed, listen, state } from './state.js';
 
-const PAGES = { home, image, gif, batch, history: historyPage, settings };
+const PAGES = { home, image, gif, pdf, batch, history: historyPage, settings };
 const $ = (id) => document.getElementById(id);
 let current = null;
 let leave = () => {};
 
-/** Every page has show(root, section) and may return a function that cleans up. */
-export function open(id) {
+/** Every page has show(root, section, open, part) and may return a function that cleans up. */
+export function open(id, part) {
   if (id === current) return;
   current = id;
   leave();
@@ -26,7 +27,7 @@ export function open(id) {
   page.replaceChildren();
   $('main').scrollTop = 0;
   const section = SECTIONS.find((entry) => entry.id === id);
-  leave = (PAGES[id] ?? planned).show(page, section, open) ?? (() => {});
+  leave = (PAGES[id] ?? planned).show(page, section, open, part) ?? (() => {});
   drawNavigation();
 }
 
@@ -41,10 +42,10 @@ function drawNavigation() {
     class: 'flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full text-left transition-colors duration-state-change '
       + (section.id === current ? 'bg-dark-secondary-container text-dark-on-secondary-container'
         : 'hover:bg-dark-surface-container hover:text-dark-on-surface '
-          + (section.planned ? 'text-dark-outline' : 'text-dark-on-surface-variant')),
+          + (!PAGES[section.id] ? 'text-dark-outline' : 'text-dark-on-surface-variant')),
   }, icon(section.icon, 'text-headline-md'),
   h('span', { class: 'text-label-lg flex-1 truncate' }, section.title),
-  section.planned && h('span', { class: 'font-mono text-mono-sm text-dark-outline' }, 'soon'),
+  !PAGES[section.id] && h('span', { class: 'font-mono text-mono-sm text-dark-outline' }, 'soon'),
   section.id === 'batch' && active > 0
     && h('span', { class: 'font-mono text-mono-sm status-accent-text' }, String(active)))));
   if (focused) $('nav').querySelector(`[data-page="${focused}"]`)?.focus();
@@ -82,7 +83,7 @@ async function poll() {
       if (event.kind === 'files') {
         addFiles(event);
         // Files dropped on a page that has no use for them are sorted on the start page.
-        if (!['home', 'image', 'gif'].includes(current)) open('home');
+        if (!['home', 'image', 'gif', 'pdf'].includes(current)) open('home');
       } else toast(event.text, event.kind === 'error');
     }
   } finally {

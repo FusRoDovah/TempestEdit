@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit import __version__, operations
-from tempestedit.core import media, paths, previews
+from tempestedit.core import media, paths, pdf, previews
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import ProcessingError, describe
 from tempestedit.core.history import History
@@ -74,6 +74,7 @@ class Bridge:
         self._settings = settings
         self._history = history
         self._preview_dir = preview_dir
+        self._compressed = previews.Compressed(preview_dir)
         self._window: Any = None
         self._events: list[dict[str, Any]] = []
         self._events_lock = threading.Lock()
@@ -149,6 +150,28 @@ class Bridge:
     def animation_result(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
         return previews.animation_result(Path(path), options, self._preview_dir)
 
+    # PDF ----------------------------------------------------------------
+
+    @_reply
+    def pdf_info(self, path: str) -> dict[str, Any]:
+        return previews.pdf_info(Path(path))
+
+    @_reply
+    def pdf_unlock(self, path: str, password: str) -> bool:
+        return pdf.unlock(Path(path), password)
+
+    @_reply
+    def pdf_pictures(self, path: str, first: int, count: int) -> list[str]:
+        return previews.pdf_pictures(Path(path), first, count)
+
+    @_reply
+    def pdf_page(self, path: str, index: int) -> str:
+        return previews.pdf_page(Path(path), index)
+
+    @_reply
+    def pdf_compressed(self, path: str, options: dict[str, Any], index: int) -> dict[str, Any]:
+        return self._compressed.page(Path(path), options, index)
+
     # Jobs ---------------------------------------------------------------
 
     @_reply
@@ -194,11 +217,17 @@ class Bridge:
         for entry in entries:
             operation = operations.OPERATIONS.get(entry["operation"])
             entry["title"] = operation.title if operation else entry["operation"]
-            # Entries of older versions lack options that were added later.
-            entry["summary"] = operation.summary(operation.clean(entry["options"])) \
-                if operation else ""
+            entry["summary"] = self._summary(operation, entry["options"]) if operation else ""
             del entry["options"]
         return entries
+
+    @staticmethod
+    def _summary(operation: operations.Operation, options: dict[str, Any]) -> str:
+        try:
+            # Entries of older versions lack options that were added later.
+            return operation.summary(operation.clean(options))
+        except ProcessingError:  # passwords are not stored
+            return operation.summary(options)
 
     def _entry(self, entry: int) -> dict[str, Any]:
         found = self._history.get(entry)
@@ -209,8 +238,8 @@ class Bridge:
     @_reply
     def history_open(self, entry: int) -> None:
         output = Path(self._entry(entry)["output"])
-        if not output.is_file():
-            raise ProcessingError("The output file was moved or deleted")
+        if not output.exists():
+            raise ProcessingError("The output was moved or deleted")
         os.startfile(output)
 
     @_reply
@@ -223,6 +252,10 @@ class Bridge:
         source = Path(found["source"])
         if not source.is_file():
             raise ProcessingError("The original file was moved or deleted")
+        operation = operations.find(found["operation"])
+        if operation.secrets and found["options"].get("mode") == "protect":
+            raise ProcessingError("Passwords are never stored. Please protect the file again in "
+                                  "PDF Tools")
         self._engine.submit(found["operation"], [source], found["options"])
 
     @_reply
@@ -266,9 +299,9 @@ class Bridge:
 
     @staticmethod
     def _show(file: Path) -> None:
-        """Open the folder of a file in Explorer with the file selected."""
-        if not file.is_file():
-            raise ProcessingError("The output file was moved or deleted")
+        """Show a file or folder selected in Explorer."""
+        if not file.exists():
+            raise ProcessingError("The output was moved or deleted")
         # Explorer has its own quoting rules, so the command is one string. Windows
         # file names cannot contain quotes.
         subprocess.Popen(f'explorer /select,"{file}"')

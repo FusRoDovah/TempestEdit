@@ -1,0 +1,74 @@
+// PDF Tools: the added files, their passwords, and one tab for every kind of work.
+
+import { call, toast } from '../api.js';
+import { button, empty, h, heading, plural, size } from '../dom.js';
+import { tabs } from '../edits.js';
+import { browseFiles, listen, removeFiles, state } from '../state.js';
+import { about, known, pdfs } from './pdf_files.js';
+import { book, organize } from './pdf_organize.js';
+import { compress, convert, protect, split } from './pdf_tools.js';
+
+const VIEWS = { organize, split, compress, protect, convert };
+const TABS = [['organize', 'Merge & Organize'], ['split', 'Split'], ['compress', 'Compress'],
+  ['protect', 'Protect & Unlock'], ['convert', 'Export']];
+
+// Kept while the program runs, so switching pages loses nothing.
+let tab = 'organize';
+
+export function show(root, section, open, wanted) {
+  if (wanted) tab = wanted;
+  let here = true;
+  let leave = () => {};
+  let reading = false;
+  const top = h('div', { class: 'contents' });
+  const body = h('div', { class: 'contents' });
+
+  /** Find out about new files, one after the other. */
+  async function read() {
+    if (reading) return;
+    reading = true;
+    let file;
+    while (here && (file = pdfs().find((entry) => !known.has(entry.path)))) {
+      try {
+        known.set(file.path, await call('pdf_info', file.path));
+      } catch (error) {
+        known.set(file.path, { access: 'broken', pages: [], problem: error.message });
+        toast(`${file.name}: ${error.message}`, true);
+      }
+    }
+    reading = false;
+    if (here) draw();
+  }
+
+  function drawTop() {
+    const files = pdfs();
+    const pages = files.reduce((sum, file) => sum + (about(file)?.pages.length ?? 0), 0);
+    top.replaceChildren(
+      heading('PDF Tools', files.length ? `${plural(files.length, 'document')} · ${plural(pages, 'page')} · ${size(files.reduce((sum, file) => sum + file.size, 0))}`
+        : 'Merge, split, compress, protect and export',
+      files.length > 0 && button('Clear', () => removeFiles(files.map((file) => file.path))),
+      button('Add Files', browseFiles, !files.length)),
+      tabs(TABS, tab, (chosen) => { tab = chosen; draw(); }));
+  }
+
+  function draw() {
+    drawTop();
+    leave();
+    leave = () => {};
+    const files = pdfs();
+    if (files.some((file) => !known.has(file.path))) {
+      read();
+      body.replaceChildren(h('p', { class: 'caption' }, 'Reading files…'));
+      return;
+    }
+    const nothing = tab === 'organize' ? !book.items.length && !state.files.some((file) => file.operations.includes('pdf.build')) : !files.length;
+    body.replaceChildren();
+    if (nothing) body.replaceChildren(empty('picture_as_pdf', tab === 'organize' ? 'Drop PDF files or images here.' : 'Drop PDF files here.'));
+    else leave = VIEWS[tab](body, { changed: draw }) ?? (() => {});
+  }
+
+  root.append(top, body);
+  draw();
+  const stop = listen((what) => { if (what === 'files') draw(); });
+  return () => { here = false; leave(); stop(); };
+}

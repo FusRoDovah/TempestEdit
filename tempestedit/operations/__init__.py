@@ -6,8 +6,14 @@ from tempestedit.core.errors import ProcessingError
 from tempestedit.operations.animation import Animation
 from tempestedit.operations.base import Context, Operation
 from tempestedit.operations.image_convert import ImageConvert
+from tempestedit.operations.pdf_compress import PdfCompress
+from tempestedit.operations.pdf_export import PdfExport
+from tempestedit.operations.pdf_pages import PdfBuild, PdfSplit
+from tempestedit.operations.pdf_protect import PdfProtect
 
-OPERATIONS: dict[str, Operation] = {op.id: op for op in (ImageConvert(), Animation())}
+OPERATIONS: dict[str, Operation] = {op.id: op for op in (
+    ImageConvert(), Animation(), PdfBuild(), PdfSplit(), PdfCompress(), PdfProtect(),
+    PdfExport())}
 
 
 def find(operation_id: str) -> Operation:

@@ -1,6 +1,6 @@
 """What every processing operation has in common.
 
-An operation only turns one input file into one finished file inside a work folder. Queueing,
+An operation only turns one input file into a finished result inside a work folder. Queueing,
 parallel runs, output names, history and error reporting are done by the job engine.
 """
 
@@ -32,6 +32,7 @@ class Context:
 class Operation(ABC):
     id: str
     title: str
+    secrets: tuple[str, ...] = ()  # options that must never be written to disk
 
     @abstractmethod
     def accepts(self, info: FileInfo) -> bool:
@@ -50,6 +51,14 @@ class Operation(ABC):
     def summary(self, options: dict[str, Any]) -> str:
         """The cleaned options in a few words."""
 
+    def name(self, info: FileInfo, options: dict[str, Any]) -> str:
+        """The name of the result without its extension."""
+        return info.path.stem
+
+    def inputs(self, info: FileInfo, options: dict[str, Any]) -> list[Path]:
+        """All files that go into the result."""
+        return [info.path]
+
     @abstractmethod
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
-        """Write the result into `folder` and return it."""
+        """Write the result into `folder` and return it: a file, or a folder with several files."""

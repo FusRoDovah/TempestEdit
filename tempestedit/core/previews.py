@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import shutil
+import threading
 import uuid
 from pathlib import Path
 from typing import Any
@@ -12,13 +13,14 @@ from typing import Any
 from PIL import Image
 
 from tempestedit import operations
-from tempestedit.core import media
-from tempestedit.core.detect import detect
+from tempestedit.core import media, pdf
+from tempestedit.core.detect import IMAGE, detect
 from tempestedit.operations import animation
 from tempestedit.operations.image_convert import to_rgb, open_image
 
 _SIDE = 1100
 _FRAME_SIDE = 480
+_PAGE_SIDE = 360
 _MAX_SHOWN = 30_000_000
 _MIME = {"gif": "image/gif", "webp": "image/webp", "png": "image/png", "avif": "image/avif",
          "mp4": "video/mp4", "webm": "video/webm"}
@@ -28,9 +30,9 @@ def _encoded(data: bytes, mime: str) -> str:
     return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
 
 
-def _data_url(image: Image.Image) -> str:
+def _data_url(image: Image.Image, side: int = _SIDE) -> str:
     image = to_rgb(image).copy()  # thumbnail() changes the image itself
-    image.thumbnail((_SIDE, _SIDE), Image.Resampling.LANCZOS)
+    image.thumbnail((side, side), Image.Resampling.LANCZOS)
     buffer = io.BytesIO()
     # High quality: the preview must not add visible artefacts of its own.
     image.save(buffer, "WEBP", quality=95, method=2,
@@ -89,6 +91,62 @@ def animation_result(file: Path, options: dict[str, Any], temp: Path) -> dict[st
                 "url": _encoded(result.read_bytes(), mime) if shown else ""}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def pdf_info(file: Path) -> dict[str, Any]:
+    """Facts about a PDF. An image counts as a document with one page."""
+    info = detect(file)
+    if info.kind != IMAGE:
+        return pdf.info(file)
+    image = open_image(info)
+    return {"access": pdf.OPEN, "title": "", "encrypted": False, "signed": False,
+            "size": info.size, "pages": [pdf.A4 if image.height >= image.width else pdf.A4[::-1]]}
+
+
+def pdf_pictures(file: Path, first: int, count: int) -> list[str]:
+    """Small pictures of some pages of a PDF."""
+    if (info := detect(file)).kind == IMAGE:
+        return [_data_url(open_image(info), _PAGE_SIDE)]
+    result = []
+    with pdf.Pages(file) as pages:
+        for index in range(first, min(first + count, len(pages))):
+            buffer = io.BytesIO()
+            pages.picture(index, side=_PAGE_SIDE).save(buffer, "WEBP", quality=80, method=0)
+            result.append(_encoded(buffer.getvalue(), "image/webp"))
+    return result
+
+
+def pdf_page(file: Path, index: int, password: str | None = None) -> str:
+    with pdf.Pages(file, password) as pages:
+        return _data_url(pages.picture(index, side=_SIDE))
+
+
+class Compressed:
+    """The last compressed PDF is kept, so that looking at its other pages is quick."""
+
+    def __init__(self, temp: Path) -> None:
+        self._temp = temp
+        self._lock = threading.Lock()
+        self._made: tuple[Any, ...] = ()
+        self._folder: Path | None = None
+        self._file = Path()
+
+    def page(self, file: Path, options: dict[str, Any], index: int) -> dict[str, Any]:
+        operation = operations.find("pdf.compress")
+        options = operation.clean(options)
+        info = detect(file)
+        wanted = (file, info.size, file.stat().st_mtime_ns, options)
+        with self._lock:
+            if wanted != self._made:
+                if self._folder:
+                    shutil.rmtree(self._folder, ignore_errors=True)
+                self._made = ()
+                self._folder = self._temp / uuid.uuid4().hex[:12]
+                self._folder.mkdir(parents=True)
+                self._file = operation.run(info, options, self._folder, operations.Context())
+                self._made = wanted
+            return {"size": self._file.stat().st_size,
+                    "url": pdf_page(self._file, index, pdf.password_of(file))}
 
 
 def trial(operation_id: str, file: Path, options: dict[str, Any], temp: Path) -> dict[str, Any]:

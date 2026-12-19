@@ -1,6 +1,7 @@
 // GIF & Animation: choose a source, edit its frames, export to any animated format.
 
 import { call, request, toast } from '../api.js';
+import { arrange } from '../arrange.js';
 import { button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
 import { colorField, cropTool, defaults, editGroups, group, number, slider, tabs } from '../edits.js';
 import { Project } from '../project.js';
@@ -266,7 +267,6 @@ function editor(root, go) {
 
   const strip = h('div', { class: 'flex gap-gutter-xs overflow-x-auto pb-gutter-sm pt-0.5 px-0.5', tabindex: 0, role: 'listbox', 'aria-label': 'Frames', 'aria-multiselectable': 'true' });
   const tools = h('div', { class: 'flex flex-wrap items-center gap-gutter-xs' });
-  let anchor = 0;
 
   function card(frame, index) {
     const url = project.picture(frame);
@@ -319,69 +319,26 @@ function editor(root, go) {
         button(count ? `Set for ${count}` : 'Set for All', apply)));
   }
 
-  strip.addEventListener('click', (event) => {
-    const index = Number(event.target.closest('[data-index]')?.dataset.index ?? -1);
-    if (index < 0) return;
-    play(false);
-    const { id } = project.frames[index];
-    if (event.shiftKey) {
-      const [from, to] = [Math.min(anchor, index), Math.max(anchor, index)];
-      project.selected = new Set(project.frames.slice(from, to + 1).map((frame) => frame.id));
-    } else if (event.ctrlKey) {
-      if (!project.selected.delete(id)) project.selected.add(id);
-      anchor = index;
-    } else {
-      project.selected = new Set(project.selected.size === 1 && project.selected.has(id) ? [] : [id]);
-      anchor = index;
-    }
-    project.current = index;
-    if (view !== 'frames') setView('frames');
-    drawStrip();
+  const stopKeys = arrange(strip, project, {
+    touched: () => play(false),
+    selected: () => {
+      if (view !== 'frames') setView('frames');
+      drawStrip();
+    },
+    edited,
+    remove,
+    key: (event) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (event.key === ' ' && event.target.tagName !== 'BUTTON' && event.target.tagName !== 'SUMMARY') play(!playing);
+      else if (step && event.target.type !== 'range') {
+        play(false);
+        project.current = (project.current + step + project.frames.length) % project.frames.length;
+        showFrame(true);
+        drawTools();
+      } else return false;
+      return true;
+    },
   });
-
-  let target = -1;
-  strip.addEventListener('dragstart', (event) => {
-    const index = Number(event.target.closest?.('[data-index]')?.dataset.index);
-    play(false);
-    if (!project.selected.has(project.frames[index].id)) project.selected = new Set([project.frames[index].id]);
-    project.current = index;
-    event.dataTransfer.setData('text/plain', 'frames');
-    event.dataTransfer.effectAllowed = 'move';
-  });
-  strip.addEventListener('dragover', (event) => {
-    const over = event.target.closest('[data-index]');
-    if (!over || event.dataTransfer.types.includes('Files')) return;
-    event.preventDefault();
-    const area = over.getBoundingClientRect();
-    const after = event.clientX > area.left + area.width / 2;
-    target = Number(over.dataset.index) + (after ? 1 : 0);
-    strip.querySelectorAll('[data-drop]').forEach((e) => e.removeAttribute('data-drop'));
-    over.dataset.drop = after ? 'after' : 'before';
-  });
-  strip.addEventListener('dragend', () => {
-    if (target >= 0) project.move(target);
-    target = -1;
-    edited();
-  });
-
-  function keys(event) {
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) && event.target.type !== 'range') return;
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (event.key === ' ' && event.target.tagName !== 'BUTTON' && event.target.tagName !== 'SUMMARY') play(!playing);
-    else if (step && event.target.type !== 'range') {
-      play(false);
-      project.current = (project.current + step + project.frames.length) % project.frames.length;
-      showFrame(true);
-      drawTools();
-    } else if (event.key === 'Delete') remove();
-    else if (event.ctrlKey && event.key === 'z') act(() => project.undo())();
-    else if (event.ctrlKey && event.key === 'd') act(() => project.duplicate())();
-    else if (event.ctrlKey && event.key === 'a') { project.selected = new Set(project.frames.map((frame) => frame.id)); drawStrip(); }
-    else if (event.key === 'Escape') { project.selected.clear(); drawStrip(); }
-    else return;
-    event.preventDefault();
-  }
-  document.addEventListener('keydown', keys);
 
   // Pictures arrive in portions; only the affected cards are filled in.
   project.onpictures = (clip) => {
@@ -473,7 +430,7 @@ function editor(root, go) {
   return () => {
     alive = false;
     clearTimeout(timer);
-    document.removeEventListener('keydown', keys);
+    stopKeys();
     stop();
     if (project) project.onpictures = () => {};
   };

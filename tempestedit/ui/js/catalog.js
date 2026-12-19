@@ -1,5 +1,5 @@
 // The navigation and everything the search on the start page can find.
-// Sections without a page of their own are shown as planned.
+// Sections without tools are shown as planned. A tool is [title, text, icon, part of the page].
 
 export const SECTIONS = [
   { id: 'home', title: 'Home', icon: 'apps' },
@@ -17,9 +17,14 @@ export const SECTIONS = [
     ['Convert Animation', 'GIF, WebP, APNG, AVIF, MP4, WebM', 'transform'],
     ['Extract Frames', 'All or selected frames as PNG or JPG', 'folder_zip'],
   ] },
-  { id: 'pdf', title: 'PDF Tools', icon: 'picture_as_pdf', planned: [
-    'Merge PDF', 'Split PDF', 'Organize pages', 'Compress PDF', 'Protect and unlock PDF',
-    'Edit PDF', 'PDF conversion', 'OCR'] },
+  { id: 'pdf', title: 'PDF Tools', icon: 'picture_as_pdf', tools: [
+    ['Merge & Organize PDF', 'Order, turn, delete and combine pages', 'picture_as_pdf', 'organize'],
+    ['Images to PDF', 'Photos and scans as pages', 'note_add', 'organize'],
+    ['Split PDF', 'Extract, remove or separate pages', 'content_cut', 'split'],
+    ['Compress PDF', 'Image resolution, quality, metadata', 'compress', 'compress'],
+    ['Protect & Unlock PDF', 'Passwords and permissions, AES-256', 'lock', 'protect'],
+    ['Export PDF', 'Pages as PNG, JPG, TIFF or text', 'image', 'convert'],
+  ], planned: ['Edit PDF', 'PDF to Word', 'OCR for PDF'] },
   { id: 'video', title: 'Video Tools', icon: 'movie', planned: [
     'Convert video', 'Trim and merge video', 'Compress video', 'Subtitles', 'Video information'] },
   { id: 'audio', title: 'Audio Tools', icon: 'music_note', planned: [

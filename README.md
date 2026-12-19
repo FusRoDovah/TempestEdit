@@ -3,8 +3,8 @@
 Windows app to edit, convert and compress files. Everything runs on your own computer; no file is
 uploaded.
 
-**Status:** early development. Images and animations work. PDF, video, audio, documents, ebooks
-and archives are planned and marked as *soon* in the app.
+**Status:** early development. Images, animations and PDF files work. Video, audio, documents,
+ebooks and archives are planned and marked as *soon* in the app.
 
 ## What works
 
@@ -15,6 +15,10 @@ and archives are planned and marked as *soon* in the app.
 - Read GIF, WebP, APNG, AVIF and parts of videos; save as GIF, WebP, APNG, AVIF, MP4, WebM or as
   single frames in a ZIP file
 - Make GIFs smaller with fewer colours, fewer frames and lossy compression
+- Merge, reorder, turn, duplicate and delete PDF pages, also from several files and with images
+- Split, extract and compress PDF files, with a preview of the compressed pages
+- Protect PDF files with AES-256, set permissions, and remove protection with the right password
+- Export PDF pages as PNG, JPG, TIFF or text, and take out the images they contain
 - Preview with the exact size and quality of the result before saving
 - Many files at once, with progress, cancel and retry
 - Searchable history; every entry can be repeated
@@ -34,7 +38,7 @@ Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
 
 | Folder | Content |
 | --- | --- |
-| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, history, settings |
+| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, history, settings |
 | `tempestedit/operations` | One module per operation, all with the same interface |
 | `tempestedit/ui` | The interface, plain HTML and JavaScript modules |
 | `tempestedit/bridge.py` | The functions the interface can call |
@@ -49,18 +53,18 @@ themselves.
 ```
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest
-node --test tests/
+node --test "tests/*.mjs"
 cd tools\ui && npm install && npm run build
 ```
 
-## Timeline keys
+## Keys in the timeline and for PDF pages
 
 | Key | |
 | --- | --- |
-| Space | Play or pause |
-| ← → | Previous or next frame |
-| Click, Shift, Ctrl | Select one, a range, or several frames |
-| Delete | Delete the selected frames |
+| Space | Play or pause (timeline) |
+| ← → | Previous or next frame (timeline) |
+| Click, Shift, Ctrl | Select one, a range, or several |
+| Delete | Delete the selection |
 | Ctrl + D / Z / A | Duplicate, undo, select all |
 
 ## License
@@ -68,5 +72,7 @@ cd tools\ui && npm install && npm run build
 TempestEdit is free software under the [GNU General Public License 3.0](LICENSE).
 
 Bundled fonts keep their own licenses: Space Grotesk and Space Mono (SIL Open Font License), Ubuntu
-(Ubuntu Font Licence), Material Symbols (Apache License 2.0). FFmpeg is downloaded separately and is
+(Ubuntu Font Licence), Material Symbols (Apache License 2.0). PDF files are
+handled by [pikepdf](https://github.com/pikepdf/pikepdf) with qpdf (MPL 2.0, Apache License 2.0) and
+[PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). FFmpeg is downloaded separately and is
 licensed under the GPL 3.0.
