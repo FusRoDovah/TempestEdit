@@ -97,7 +97,7 @@ def _by_office(source: Path, fmt: str, target: Path, options: dict[str, Any], st
     return target
 
 
-def _from_web(html: str, title: str, base: Path, target: Path, options: dict[str, Any], folder: Path,
+def from_web(html: str, title: str, base: Path, target: Path, options: dict[str, Any], folder: Path,
               step: Step) -> Path:
     """Save a web page as something else. `base` is the folder its addresses start from."""
     wanted = target.suffix[1:]
@@ -120,7 +120,7 @@ def _from_web(html: str, title: str, base: Path, target: Path, options: dict[str
             pdf.save(made, finished)
         return finished.replace(target)
     page = folder / "page.html"
-    page.write_text(web.with_pictures(html, base), encoding="utf-8")
+    page.write_text(web.fitting(web.with_pictures(html, base)), encoding="utf-8")
     return _by_office(page, "html", target, options, step)
 
 
@@ -193,7 +193,7 @@ def _from_pdf(source: Path, target: Path, options: dict[str, Any], folder: Path,
     body = pdf_flow.to_html(source, _part(step, 0, 0.7), images=options["images"] and wanted != "txt")
     if not body:
         raise ProcessingError("There is no text in this PDF. Scans only contain pictures of it")
-    return _from_web(web.page(source.stem, body), source.stem, source.parent, target, options, folder,
+    return from_web(web.page(source.stem, body), source.stem, source.parent, target, options, folder,
                      _part(step, 0.7, 1))
 
 
@@ -211,7 +211,7 @@ def convert(source: Path, fmt: str, wanted: str, options: dict[str, Any], folder
         return _from_tables(source, fmt, target, options, folder, step)
     if fmt == "csv":
         if wanted in ("html", "pdf") and not options["archive"]:
-            return _from_web(web.as_web_page(source, fmt), source.stem, source.parent, target, options, folder, step)
+            return from_web(web.as_web_page(source, fmt), source.stem, source.parent, target, options, folder, step)
         rows, delimiter = web.read_csv(source)
         book = target if wanted == "xlsx" else folder / "table.xlsx"
         web.write_xlsx(rows, delimiter, source.stem, book)
@@ -224,7 +224,7 @@ def convert(source: Path, fmt: str, wanted: str, options: dict[str, Any], folder
             plain = folder / "plain.txt"
             plain.write_text(web.read_text(source), encoding="utf-8")
             return _by_office(plain, "txt", target, options, step)
-        return _from_web(web.as_web_page(source, fmt), source.stem, source.parent, target, options, folder, step)
+        return from_web(web.as_web_page(source, fmt), source.stem, source.parent, target, options, folder, step)
     if wanted == "md":
         page = _by_office(source, fmt, folder / "page.html", options, step)
         return _markdown(page.read_text("utf-8"), target)
@@ -258,5 +258,5 @@ def same_kind(source: Path, fmt: str, wanted: str, options: dict[str, Any], fold
     return convert(source, fmt, wanted, options, folder, step)
 
 
-def copy(source: Path, folder: Path) -> Path:
-    return Path(shutil.copyfile(source, folder / source.name))
+def copy_as(source: Path, target: Path) -> Path:
+    return Path(shutil.copyfile(source, target))

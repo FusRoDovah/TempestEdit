@@ -14,6 +14,7 @@ from tempestedit.operations import edits
 from tempestedit.operations.base import Context, Operation
 from tempestedit.operations.pdf_export import PdfExport
 from tempestedit.system import office
+from tempestedit.system.downloads import Missing
 
 ALL = tuple(dict.fromkeys(fmt for source in (*documents.WRITER, *documents.PLAIN, *documents.SHEETS, *documents.SLIDES, "pdf")
                           for fmt in documents.targets(source)))
@@ -25,7 +26,7 @@ def _label(fmt: str) -> str:
     return _NAMES.get(fmt, fmt.upper())
 
 
-def _clean(options: dict[str, Any]) -> dict[str, Any]:
+def clean_common(options: dict[str, Any]) -> dict[str, Any]:
     """What every conversion has to know."""
     return {"password": str(options.get("password") or ""),
             "archive": bool(options.get("archive", False)), "dpi": edits.choice(options, "dpi", (0, 72, 150, 300), 0),
@@ -39,25 +40,25 @@ def _clean(options: dict[str, Any]) -> dict[str, Any]:
             "images": bool(options.get("images", True))}
 
 
-class _Document(Operation):
-    """Gets LibreOffice the first time it is needed, then tries again."""
+class NeedsProgram(Operation):
+    """Gets LibreOffice or Calibre the first time it is needed, then tries again."""
 
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
-        first = folder / "first"
-        first.mkdir()
-        try:
-            return self.work(info, options, first, context)
-        except office.Missing:
-            office.installer.ensure(lambda done: context.step(0.95 * done))
-            second = folder / "second"
-            second.mkdir()
-            return self.work(info, options, second, context)
+        attempt = 0
+        while True:
+            attempt += 1
+            place = folder / f"try {attempt}"
+            place.mkdir()
+            try:
+                return self.work(info, options, place, context)
+            except Missing as need:
+                need.installer.ensure(lambda done: context.step(0.95 * done))
 
     def work(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
         raise NotImplementedError
 
 
-class DocumentConvert(_Document):
+class DocumentConvert(NeedsProgram):
     id = "document.convert"
     title = "Convert Document"
     secrets = ("password",)
@@ -66,7 +67,7 @@ class DocumentConvert(_Document):
         return documents.usable(info)
 
     def clean(self, options: dict[str, Any]) -> dict[str, Any]:
-        return {"format": edits.choice(options, "format", ALL, "pdf"), **_clean(options)}
+        return {"format": edits.choice(options, "format", ALL, "pdf"), **clean_common(options)}
 
     def summary(self, options: dict[str, Any]) -> str:
         parts = [_label(options["format"])]
@@ -91,7 +92,7 @@ class DocumentConvert(_Document):
         return documents.convert(info.path, info.format, wanted, options, folder, context.step)
 
 
-class DocumentMerge(_Document):
+class DocumentMerge(NeedsProgram):
     """`sources` are the files in their order."""
 
     id = "document.merge"
@@ -104,7 +105,7 @@ class DocumentMerge(_Document):
         return {"sources": [str(entry) for entry in options.get("sources") or []],
                 "format": edits.choice(options, "format", ("pdf", "docx", "odt", "xlsx", "ods"), "pdf"),
                 "name": re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(options.get("name") or "")).strip(" .")[:150],
-                **_clean(options)}
+                **clean_common(options)}
 
     def summary(self, options: dict[str, Any]) -> str:
         count = len(options["sources"])
@@ -139,7 +140,7 @@ class DocumentMerge(_Document):
                     parts.append(source.path)
                 else:  # plain formats
                     parts.append(documents.convert(source.path, source.format, wanted, options, place, step))
-            except office.Missing:
+            except Missing:
                 raise
             except ProcessingError as exc:
                 raise ProcessingError(f"{source.path.name}: {exc}") from exc
@@ -170,7 +171,7 @@ class DocumentMerge(_Document):
                 entry.close()
 
 
-class DocumentSplit(_Document):
+class DocumentSplit(NeedsProgram):
     """Texts at their headings, spreadsheets into sheets, presentations into slides."""
 
     id = "document.split"
@@ -191,7 +192,7 @@ class DocumentSplit(_Document):
         output.mkdir()
         if info.format in documents.WRITER:
             fmt = "odt" if info.format == "odt" else "docx"
-            plain = documents.same_kind(info.path, info.format, fmt, {**_clean({}), **options}, folder, context.step)
+            plain = documents.same_kind(info.path, info.format, fmt, {**clean_common({}), **options}, folder, context.step)
             names = packages.split_text(plain, fmt, options["level"], output, context.step)
         else:
             fmt = info.format

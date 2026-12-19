@@ -14,6 +14,7 @@ from typing import Any, Iterable
 from urllib.parse import unquote, urlsplit
 
 from bs4 import BeautifulSoup, Comment, Doctype, NavigableString, Tag
+from PIL import Image
 
 from tempestedit.core.errors import ProcessingError
 
@@ -257,6 +258,29 @@ def with_pictures(html: str, folder: Path) -> str:
             entry.replace_with(style)
         else:
             entry.decompose()
+    return str(soup)
+
+
+def fitting(html: str, width: int = 600, height: int = 860) -> str:
+    """Give pictures that are larger than a page a size in pixels: LibreOffice does not know max-width."""
+    soup = BeautifulSoup(html, "lxml")
+    for image in soup.find_all("img"):
+        try:
+            data = base64.b64decode(str(image.get("src") or "").partition(";base64,")[2])
+            with Image.open(io.BytesIO(data)) as opened:
+                wide, high = opened.size
+        except (OSError, ValueError, Image.DecompressionBombError):
+            continue  # a drawing, or not a picture
+        given = str(image.get("width") or "").removesuffix("px")
+        if given.endswith("%"):
+            continue
+        if given.isdecimal() and int(given):
+            wide, high = int(given), high * int(given) / wide
+        scale = min(width / wide, height / high)
+        if scale < 1:
+            image["width"], image["height"] = str(max(1, round(wide * scale))), str(max(1, round(high * scale)))
+            if image.get("style"):
+                image["style"] = re.sub(r"(?<![-\w])(width|height)\s*:[^;]*;?", "", str(image["style"]))
     return str(soup)
 
 

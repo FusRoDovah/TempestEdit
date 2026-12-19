@@ -12,18 +12,19 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit import __version__, operations
-from tempestedit.core import documents, gif_facts, media, paths, pdf, previews
+from tempestedit.core import documents, ebooks, gif_facts, media, paths, pdf, previews
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import Cancelled, ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import fonts, office
+from tempestedit.system import calibre, fonts, office
 
 log = logging.getLogger(__name__)
 
 MAX_IMPORT = 5000
+_ENGINES = {"office": office, "calibre": calibre}
 _TYPES = {
     "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif)",),
     "audio": ("Sound and video (*.mp3;*.wav;*.flac;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.aiff;*.mp4;*.mkv;"
@@ -234,8 +235,8 @@ class Bridge:
     # Documents ----------------------------------------------------------
 
     @_reply
-    def document_view(self, path: str, options: dict[str, Any], side: str, index: int) -> dict[str, Any]:
-        return self._documents.view(Path(path), options, side, index)
+    def document_view(self, operation: str, path: str, options: dict[str, Any], side: str, index: int) -> dict[str, Any]:
+        return self._documents.view(operation, Path(path), options, side, index)
 
     @_reply
     def document_stop(self) -> None:
@@ -246,22 +247,28 @@ class Bridge:
         return previews.document_facts(Path(path))
 
     @_reply
-    def office_status(self) -> dict[str, Any]:
-        return office.installer.status()
+    def ebook_facts(self, path: str) -> dict[str, Any]:
+        return previews.ebook_facts(Path(path), self._preview_dir)
+
+    # Programs that are downloaded when they are needed -------------------
 
     @_reply
-    def office_install(self) -> None:
-        office.installer.start()
+    def engine_status(self, name: str) -> dict[str, Any]:
+        return _ENGINES[name].installer.status()
 
     @_reply
-    def office_cancel(self) -> None:
-        office.installer.cancel()
+    def engine_install(self, name: str) -> None:
+        _ENGINES[name].installer.start()
 
     @_reply
-    def office_remove(self) -> None:
+    def engine_cancel(self, name: str) -> None:
+        _ENGINES[name].installer.cancel()
+
+    @_reply
+    def engine_remove(self, name: str) -> None:
         if self._engine.busy:
             raise ProcessingError("Wait until all jobs are finished")
-        office.remove()
+        office.remove() if name == "office" else calibre.installer.remove()
 
     # Jobs ---------------------------------------------------------------
 
@@ -271,6 +278,7 @@ class Bridge:
                 "defaults": {key: operations.find(key).clean({}) for key in ("animation", "image.convert")},
                 "targets": {fmt: documents.targets(fmt) for fmt in (
                     *documents.WRITER, *documents.PLAIN, *documents.SHEETS, *documents.SLIDES, "pdf")},
+                "book_targets": {fmt: ebooks.targets(fmt) for fmt in ebooks.SOURCES},
                 "settings": asdict(self._settings.get())}
 
     @_reply

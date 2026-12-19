@@ -1,5 +1,6 @@
 import { request, toast } from '../api.js';
 import { button, checkbox, h, heading, labelled, select, size } from '../dom.js';
+import { engineLine } from '../engine.js';
 import { changed, setting, state } from '../state.js';
 
 const card = (title, ...children) => h('section', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
@@ -14,23 +15,6 @@ function number(text, key) {
       field.value = state.settings[key]; // Python may have corrected it
     } });
   return labelled(`${text} (${min}–${max})`, field);
-}
-
-/** The downloaded LibreOffice, if there is one. */
-function officeCard() {
-  const text = hint('…');
-  const action = h('div');
-  async function look() {
-    const office = await request('office_status');
-    if (!office) return;
-    text.textContent = office.running ? `LibreOffice is being prepared: ${Math.round(office.progress * 100)}%`
-      : !office.ready ? `Not there. It is downloaded when an Office document is converted for the first time (${size(office.download)}).`
-        : office.own ? `LibreOffice ${office.version}, downloaded by TempestEdit. Uses about ${size(office.disk)}.`
-          : 'The LibreOffice installed on this computer is used.';
-    action.replaceChildren(...(office.own ? [button('Remove', async () => { if (await request('office_remove') !== undefined) toast('LibreOffice removed'); look(); })] : []));
-  }
-  look();
-  return card('Office Documents', text, action);
 }
 
 export function show(root) {
@@ -68,6 +52,6 @@ export function show(root) {
         hint('More is faster, but needs more memory with large files.')),
       card('Storage', number('HISTORY ENTRIES TO KEEP', 'history_limit'),
         h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary))),
-      officeCard()));
+      card('Helper Programs', engineLine('office', 'Office documents'), engineLine('calibre', 'Kindle and FB2 books'))));
   measure();
 }

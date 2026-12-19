@@ -3,8 +3,8 @@
 Windows app to edit, convert and compress files. Everything runs on your own computer; no file is
 uploaded.
 
-**Status:** early development. Images, animations, PDF files, documents, video and audio
-work. Ebooks and archives are planned and marked as *soon* in the app.
+**Status:** early development. Images, animations, PDF files, documents, ebooks, video
+and audio work. Archives are planned and marked as *soon* in the app.
 
 ## What works
 
@@ -28,6 +28,8 @@ work. Ebooks and archives are planned and marked as *soon* in the app.
 - Convert documents between Word, Excel, PowerPoint, OpenDocument, RTF, HTML, Markdown, CSV, text and PDF, see
   [Documents](#documents)
 - Merge, split and shrink documents, and see, change or remove their metadata
+- Convert ebooks between EPUB, Kindle, FB2, PDF and other formats, change their metadata and cover, and check EPUB
+  files, see [Ebooks](#ebooks)
 - Preview with the exact size and quality of the result before saving
 - Many files at once, with progress, cancel and retry
 - Searchable history; every entry can be repeated
@@ -69,6 +71,20 @@ be removed in the settings. Macros in documents are never run.
 Converting between different programs can move line and page breaks. The preview shows the result before you
 save it. Text in scanned PDF files is not recognised yet.
 
+## Ebooks
+
+| From | To |
+| --- | --- |
+| EPUB, AZW3, MOBI, FB2 | each other, PDF, DOCX, ODT, HTML, Markdown, TXT |
+| PDF, DOCX, ODT, HTML, MD, TXT | EPUB, AZW3, MOBI, FB2 |
+
+EPUB files are read, written and checked by TempestEdit itself. For Kindle and FB2 files, and to make ebooks from
+Word and OpenDocument files, it uses [Calibre](https://calibre-ebook.com/). Like LibreOffice it is downloaded once
+when it is needed, if it is not installed (297 MB, 0.4 GB on the disk). Your Calibre library and its settings are
+never touched.
+
+Books with copy protection (DRM) are recognised and left alone.
+
 ## Start
 
 **Without Python:** download the ZIP file from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest),
@@ -82,14 +98,14 @@ already.
 and Python 3.11 or newer.
 
 Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
-`%LOCALAPPDATA%\TempestEdit`, where the downloaded LibreOffice is as well.
+`%LOCALAPPDATA%\TempestEdit`, where the downloaded LibreOffice and Calibre are as well.
 
 ## Structure
 
 | Folder | Content |
 | --- | --- |
-| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, documents, history, settings |
-| `tempestedit/system` | Windows, LibreOffice, Edge, fonts |
+| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, documents, ebooks, history, settings |
+| `tempestedit/system` | Windows, LibreOffice, Calibre, Edge, fonts |
 | `tempestedit/operations` | One module per operation, all with the same interface |
 | `tempestedit/ui` | The interface, plain HTML and JavaScript modules |
 | `tempestedit/bridge.py` | The functions the interface can call |
@@ -108,7 +124,7 @@ node --test "tests/*.mjs"
 cd tools\ui && npm install && npm run build
 ```
 
-`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.6.0` tests,
+`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.7.0` tests,
 builds and publishes it on GitHub, with the notes from `CHANGELOG.md`.
 
 ## Keys in the timelines and for PDF pages
@@ -130,4 +146,5 @@ Bundled fonts keep their own licenses: Space Grotesk and Space Mono (SIL Open Fo
 (Ubuntu Font Licence), Material Symbols (Apache License 2.0). PDF files are
 handled by [pikepdf](https://github.com/pikepdf/pikepdf) with qpdf (MPL 2.0, Apache License 2.0) and
 [PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). FFmpeg is downloaded separately and is
-licensed under the GPL 3.0. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0).
+licensed under the GPL 3.0. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0),
+and Calibre from its own website (GPL 3.0).

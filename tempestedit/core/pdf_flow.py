@@ -126,7 +126,7 @@ def _html(lines: list[_Line], plain: bool = False) -> str:
             text = f"<i>{text}</i>" if italic else text
             text = f"<b>{text}</b>" if bold else text
         result += start + text + end
-    return result.strip()
+    return re.sub(r"\s+", " ", result).strip()
 
 
 # Reading ----------------------------------------------------------------

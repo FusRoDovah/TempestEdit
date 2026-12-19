@@ -38,7 +38,6 @@ _MAGIC: tuple[tuple[int, bytes, str, str], ...] = (
     (0, b"\x00\x00\x01\xba", "mpeg", VIDEO),
     (0, b"\x00\x00\x01\xb3", "mpeg", VIDEO),
     (0, b"{\\rtf", "rtf", DOCUMENT),
-    (60, b"BOOKMOBI", "mobi", EBOOK),
     (0, b"7z\xbc\xaf\x27\x1c", "7z", ARCHIVE),
     (0, b"Rar!\x1a\x07", "rar", ARCHIVE),
     (0, b"\x1f\x8b", "gz", ARCHIVE),
@@ -121,6 +120,11 @@ def _identify(path: Path) -> tuple[str, str]:
         # New Office files with a password are packed into this old container.
         return (named, DOCUMENT) if named in ("doc", "xls", "ppt", "docx", "xlsx", "pptx") \
             else ("ole", UNKNOWN)
+    if head[60:68] == b"BOOKMOBI":
+        start = int.from_bytes(head[78:82], "big") + 36
+        with path.open("rb") as file:
+            file.seek(start)
+            return ("azw3" if file.read(4) == b"\0\0\0\x08" else "mobi"), EBOOK
     if named in _RAW:
         return named, IMAGE  # most RAW formats look like TIFF from the outside
     if head[:2] == b"BM" and head[6:10] == bytes(4):

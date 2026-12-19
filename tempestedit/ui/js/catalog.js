@@ -59,8 +59,13 @@ export const SECTIONS = [
     ['Compress Document', 'Smaller images in Word, Excel, PowerPoint', 'compress', 'compress'],
     ['Document Metadata', 'See, change or remove author and title', 'info', 'metadata'],
   ] },
-  { id: 'ebook', title: 'Ebook Tools', icon: 'menu_book', planned: [
-    'Convert ebooks', 'Ebook metadata and covers', 'Validate EPUB'] },
+  { id: 'ebook', title: 'Ebook Tools', icon: 'menu_book', tools: [
+    ['Convert Ebook', 'EPUB, AZW3, MOBI, FB2, PDF, Word, HTML, text', 'transform', 'convert'],
+    ['EPUB to PDF', 'Like a printed book, with bookmarks', 'picture_as_pdf', 'convert'],
+    ['Make an EPUB', 'From PDF, Word, Markdown, HTML or text', 'note_add', 'convert'],
+    ['Ebook Metadata & Cover', 'Title, author, series, tags, cover', 'sell', 'metadata'],
+    ['Check EPUB', 'Find mistakes, see the table of contents', 'info', 'extract'],
+  ] },
   { id: 'archive', title: 'Archive Tools', icon: 'folder_zip', planned: [
     'Create archives', 'Extract archives', 'Convert archives'] },
   { id: 'convert', title: 'File Conversion', icon: 'transform', planned: [

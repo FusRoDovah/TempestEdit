@@ -13,12 +13,12 @@ from typing import Any, Callable
 from PIL import Image
 
 from tempestedit import operations
-from tempestedit.core import documents, media, packages, paths, pdf, web
+from tempestedit.core import documents, ebooks, media, packages, paths, pdf, web
 from tempestedit.core.detect import IMAGE, FileInfo, detect
-from tempestedit.core.errors import Cancelled
+from tempestedit.core.errors import Cancelled, ProcessingError
 from tempestedit.operations import animation
 from tempestedit.operations.image_convert import to_rgb, open_image
-from tempestedit.system import office
+from tempestedit.system.downloads import Missing
 
 _SIDE = 1100
 _FRAME_SIDE = 480
@@ -163,6 +163,32 @@ def document_facts(file: Path) -> dict[str, Any]:
     return packages.facts(file, info.format)
 
 
+def ebook_facts(file: Path, temp: Path) -> dict[str, Any]:
+    """Metadata, cover, chapters and problems of an ebook."""
+    info = detect(file)
+    folder = temp / uuid.uuid4().hex[:12]
+    folder.mkdir(parents=True)
+    try:
+        found = ebooks.facts(file, info.format, operations.find("ebook.convert").clean({}), folder)
+        cover = found.pop("cover")
+        try:
+            found["cover"] = picture(cover) if cover else None
+        except ProcessingError:  # for example SVG
+            found["cover"] = None
+        return found
+    except Missing:
+        return {"missing": True}
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _as_pdf(file: Path, fmt: str, folder: Path, step: Callable[[float], None], password: str = "") -> Path:
+    """Any document or ebook as pages to look at."""
+    if fmt in ebooks.BOOKS:
+        return ebooks.convert(file, fmt, "pdf", operations.find("ebook.convert").clean({}), folder, step)
+    return documents.to_pdf(file, fmt, operations.find("document.convert").clean({"password": password}), folder, step)
+
+
 class Documents:
     """Documents as pages to look at. The last ones are kept, because converting takes a while."""
 
@@ -178,14 +204,14 @@ class Documents:
         """Nobody looks at the result any more."""
         self._wanted = ""
 
-    def view(self, file: Path, options: dict[str, Any], side: str, index: int) -> dict[str, Any]:
+    def view(self, operation_id: str, file: Path, options: dict[str, Any], side: str, index: int) -> dict[str, Any]:
         """One page of the document or of its converted version: a picture or text."""
-        operation = operations.find("document.convert")
+        operation = operations.find(operation_id)
         options = operation.clean({**options, "format": options.get("format", "pdf") if side == "result" else "pdf"})
         info = detect(file)
         if side != "result":  # as it is, so only the password matters
             options = operation.clean({"password": options["password"]})
-        key = repr((file, info.size, file.stat().st_mtime_ns, side, options))
+        key = repr((operation_id, file, info.size, file.stat().st_mtime_ns, side, options))
         self._wanted = key
 
         def step(_: float = 0) -> None:
@@ -198,8 +224,8 @@ class Documents:
                 folder = self._temp / uuid.uuid4().hex[:12]
                 folder.mkdir(parents=True)
                 try:
-                    files, size = self._make(info, options, side, folder, step)
-                except office.Missing:
+                    files, size = self._make(operation, info, options, side, folder, step)
+                except Missing:
                     shutil.rmtree(folder, ignore_errors=True)
                     return {"missing": True}
                 except BaseException:
@@ -212,11 +238,10 @@ class Documents:
             return {"size": size, **self._show(files, index)}
 
     @staticmethod
-    def _make(info: FileInfo, options: dict[str, Any], side: str, folder: Path,
+    def _make(operation: operations.Operation, info: FileInfo, options: dict[str, Any], side: str, folder: Path,
               step: Callable[[float], None]) -> tuple[list[Path], int]:
         if side != "result":
-            return [documents.to_pdf(info.path, info.format, options, folder, step)], info.size
-        operation = operations.find("document.convert")
+            return [_as_pdf(info.path, info.format, folder, step, options["password"])], info.size
         operation.check(info)
         result = operation.work(info, options, folder, operations.Context(report=step))  # type: ignore[attr-defined]
         size = paths.size(result)
@@ -228,8 +253,7 @@ class Documents:
         if info.format == "pdf" and options["pdf_mode"] == "layout" and options["format"] in documents.WRITER:
             # LibreOffice takes minutes to draw thousands of text boxes from a Word file.
             return [documents.layout_view(info.path, shown / "view.pdf", step)], size
-        plain = operation.clean({})
-        return [documents.to_pdf(files[0], files[0].suffix[1:], plain, shown, step)], size
+        return [_as_pdf(files[0], files[0].suffix[1:], shown, step)], size
 
     @staticmethod
     def _show(files: list[Path], index: int) -> dict[str, Any]:

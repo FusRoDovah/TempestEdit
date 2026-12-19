@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.0
+
+**New: Ebook Tools**
+
+- Convert between EPUB, Kindle (AZW3, MOBI) and FB2, and from these to PDF, Word, OpenDocument, HTML, Markdown and text
+- Make ebooks from PDF, Word, OpenDocument, HTML, Markdown and text files, with chapters and a table of contents
+- EPUB to PDF like a printed book: A5, page numbers, every chapter on a new page, bookmarks
+- See and change title, authors, series, publisher, date, language, tags and description; add or replace the cover
+- See the table of contents and check EPUB files for mistakes
+- Save the cover, all pictures or all files of a book
+- Preview of the original and of the result
+
+**Improved**
+
+- Large pictures in web pages and Markdown files no longer reach over the edge of the page in Word and
+  OpenDocument files
+- PDF files made from web pages and Markdown have bookmarks for their headings
+
+**Good to know**
+
+- Kindle and FB2 files, and Word files that become ebooks, need Calibre. If it is not installed, it is downloaded
+  once when it is needed for the first time (297 MB, 0.4 GB on the disk) and can be removed in the settings. EPUB
+  files work without it.
+- Books with copy protection (DRM) cannot be opened, and TempestEdit does not remove such protection.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.6.0
 
 **New: Document Tools**

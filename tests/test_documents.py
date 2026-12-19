@@ -9,6 +9,7 @@ import zipfile
 import openpyxl
 import pikepdf
 import pytest
+from bs4 import BeautifulSoup
 from PIL import Image
 
 from tempestedit import operations
@@ -16,7 +17,7 @@ from tempestedit.core import documents, packages, pdf, pdf_flow, web
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import Cancelled, ProcessingError
 from tempestedit.operations.base import Context
-from tempestedit.system import browser, office
+from tempestedit.system import browser, downloads, office
 
 needs_office = pytest.mark.skipif(not office.find(), reason="no LibreOffice")
 needs_edge = pytest.mark.skipif(not browser.find(), reason="no Edge")
@@ -96,6 +97,15 @@ def test_markdown_to_html(tmp_path):
 def test_remote_pictures_are_left_out(tmp_path):
     html = web.with_pictures('<img src="https://x.y/a.png" alt="A"><img src="//x.y/b.png"><script src="q.js"></script>', tmp_path)
     assert "x.y" not in html and "script" not in html and "A" in html
+
+
+def test_large_pictures_fit_on_a_page(tmp_path):
+    Image.new("RGB", (2400, 1200)).save(tmp_path / "wide.png")
+    Image.new("RGB", (50, 40)).save(tmp_path / "small.png")
+    html = web.with_pictures('<img src="wide.png" style="width: 2400px; color: red"><img src="small.png"><img src="wide.png" width="300">', tmp_path)
+    wide, small, given = BeautifulSoup(web.fitting(html), "lxml").find_all("img")
+    assert (wide["width"], wide["height"], wide["style"].strip()) == ("600", "300", "color: red")
+    assert "width" not in small.attrs and given["width"] == "300"
 
 
 def test_csv_to_xlsx_types(tmp_path):
@@ -305,6 +315,10 @@ def test_password_is_secret():
 # Download ---------------------------------------------------------------
 
 
+def _installer():
+    return downloads.Installer(office._SOURCE, office._complete, lambda: None, office._trim)
+
+
 def _wait(installer):
     deadline = time.monotonic() + 10
     while installer.running:
@@ -315,8 +329,8 @@ def _wait(installer):
 def test_damaged_download_is_refused(tmp_path, monkeypatch):
     monkeypatch.setenv("TEMPESTEDIT_HOME", str(tmp_path))
     monkeypatch.setenv("TEMPESTEDIT_OFFICE", str(tmp_path / "nothing"))
-    monkeypatch.setattr(office.Installer, "_fetch", lambda self, address, part: part.write_bytes(b"something else"))
-    installer = office.Installer()
+    monkeypatch.setattr(downloads.Installer, "_fetch", lambda self, address, part: part.write_bytes(b"something else"))
+    installer = _installer()
     with pytest.raises(ProcessingError, match="damaged"):
         installer.ensure(lambda _: None)
     assert not list((tmp_path / "office").iterdir())
@@ -330,8 +344,8 @@ def test_download_goes_on_with_the_second_address(tmp_path, monkeypatch):
     def fetch(self, address, part):
         asked.append(address)
         raise OSError("offline")
-    monkeypatch.setattr(office.Installer, "_fetch", fetch)
-    installer = office.Installer()
+    monkeypatch.setattr(downloads.Installer, "_fetch", fetch)
+    installer = _installer()
     installer.start()
     _wait(installer)
     assert len(asked) == 2 and "internet" in installer.status()["error"]
@@ -345,8 +359,8 @@ def test_cancelled_download_stops(tmp_path, monkeypatch):
         while True:
             self._check()
             time.sleep(0.01)
-    monkeypatch.setattr(office.Installer, "_fetch", fetch)
-    installer = office.Installer()
+    monkeypatch.setattr(downloads.Installer, "_fetch", fetch)
+    installer = _installer()
     calls = []
 
     def step(_):
@@ -365,12 +379,12 @@ def test_a_job_gets_libreoffice_by_itself(tmp_path, monkeypatch):
     def work(info, options, folder, context):
         calls.append(folder.name)
         if len(calls) == 1:
-            raise office.Missing
+            raise office.Missing(office.installer)
         return folder
     monkeypatch.setattr(op, "work", work)
     monkeypatch.setattr(office.installer, "ensure", lambda step: calls.append("download"))
     run("document.convert", _docx(tmp_path), tmp_path / "x")
-    assert calls == ["first", "download", "second"]
+    assert calls == ["try 1", "download", "try 2"]
 
 
 # LibreOffice ------------------------------------------------------------

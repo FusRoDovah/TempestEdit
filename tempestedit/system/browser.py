@@ -48,7 +48,7 @@ def print_pdf(page: Path, target: Path, folder: Path, step: Callable[[float], No
         raise ProcessingError("Microsoft Edge was not found")
     command = [str(program), "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions",
                "--disable-sync", "--disable-background-networking", f"--user-data-dir={folder / 'browser'}",
-               "--no-pdf-header-footer", f"--print-to-pdf={target}"]
+               "--no-pdf-header-footer", "--generate-pdf-document-outline", f"--print-to-pdf={target}"]
     if not online:
         command += ["--host-resolver-rules=MAP * ~NOTFOUND", "--proxy-server=127.0.0.1:9"]
     family = Family([*command, page.as_uri()], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
