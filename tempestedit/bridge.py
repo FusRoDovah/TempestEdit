@@ -1,0 +1,250 @@
+"""The functions the user interface can call (window.pywebview.api.*)."""
+
+from __future__ import annotations
+
+import functools
+import logging
+import os
+import subprocess
+import threading
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Callable
+
+from tempestedit import __version__, operations
+from tempestedit.core import paths, previews
+from tempestedit.core.detect import detect
+from tempestedit.core.errors import ProcessingError, describe
+from tempestedit.core.history import History
+from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
+from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
+
+log = logging.getLogger(__name__)
+
+MAX_IMPORT = 5000
+
+
+def _reply(method: Callable[..., Any]) -> Callable[..., dict[str, Any]]:
+    """Give every call the same answer: {ok, data} or {ok, error}."""
+    @functools.wraps(method)
+    def wrapper(*args: Any) -> dict[str, Any]:
+        try:
+            return {"ok": True, "data": method(*args)}
+        except Exception as exc:
+            log.info("%s failed", method.__name__, exc_info=True)
+            return {"ok": False, "error": describe(exc)}
+    return wrapper
+
+
+def _first(chosen: Any) -> str:
+    return chosen if isinstance(chosen, str) else chosen[0]
+
+
+def inspect(given: list[str]) -> dict[str, Any]:
+    """Detect the given files; folders are searched with everything below them."""
+    files: list[Path] = []
+    for entry in map(Path, given):
+        if entry.is_dir():
+            files += sorted(child for child in entry.rglob("*") if child.is_file())
+        else:
+            files.append(entry)
+    found, problems = [], []
+    for file in list(dict.fromkeys(files))[:MAX_IMPORT]:
+        try:
+            info = detect(file)
+        except OSError as exc:
+            problems.append(f"{file.name}: {describe(exc)}")
+            continue
+        found.append({"path": str(file), "name": file.name, "format": info.format,
+                      "kind": info.kind, "size": info.size, "mislabeled": info.mislabeled,
+                      "operations": [op.id for op in operations.OPERATIONS.values()
+                                     if op.accepts(info)]})
+    if len(files) > MAX_IMPORT:
+        problems.append(f"Only the first {MAX_IMPORT} files were added")
+    return {"files": found, "problems": problems}
+
+
+class Bridge:
+    # pywebview exposes every public attribute, so the rest is private.
+
+    def __init__(self, engine: JobEngine, settings: SettingsStore, history: History,
+                 preview_dir: Path) -> None:
+        self._engine = engine
+        self._settings = settings
+        self._history = history
+        self._preview_dir = preview_dir
+        self._window: Any = None
+        self._events: list[dict[str, Any]] = []
+        self._events_lock = threading.Lock()
+
+    def _attach(self, window: Any) -> None:
+        self._window = window
+        window.events.loaded += self._listen_for_drops
+
+    def _listen_for_drops(self) -> None:
+        # Only Python gets the full paths of dropped files.
+        from webview.dom import DOMEventHandler
+        self._window.dom.document.events.drop += DOMEventHandler(self._dropped, True, True)
+
+    def _dropped(self, event: dict[str, Any]) -> None:
+        files = (event.get("dataTransfer") or {}).get("files") or []
+        given = [file["pywebviewFullPath"] for file in files if file.get("pywebviewFullPath")]
+        if given:
+            self._push("files", **inspect(given))
+
+    def _push(self, kind: str, **data: Any) -> None:
+        with self._events_lock:
+            self._events.append({"kind": kind, **data})
+
+    def _job_settled(self, job: Job) -> None:
+        if job.state == CANCELLED:
+            return
+        count = len(job.items)
+        done = sum(item.state == DONE for item in job.items)
+        name = job.items[0].source.name if count == 1 else f"{done} of {count} files"
+        self._push("success" if done == count else "error",
+                   text=f"{name} finished" if done else f"{name} failed"
+                   if count == 1 else f"{name} finished")
+
+    # Files --------------------------------------------------------------
+
+    @_reply
+    def choose_files(self) -> dict[str, Any] | None:
+        import webview
+        chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True)
+        return inspect(list(chosen)) if chosen else None
+
+    @_reply
+    def choose_folder(self) -> dict[str, Any] | None:
+        import webview
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        return inspect([_first(chosen)]) if chosen else None
+
+    @_reply
+    def picture(self, path: str) -> dict[str, Any]:
+        return previews.picture(Path(path))
+
+    @_reply
+    def trial(self, operation: str, path: str, options: dict[str, Any]) -> dict[str, Any]:
+        return previews.trial(operation, Path(path), options, self._preview_dir)
+
+    # Jobs ---------------------------------------------------------------
+
+    @_reply
+    def boot(self) -> dict[str, Any]:
+        return {"version": __version__, "choices": CHOICES, "ranges": RANGES,
+                "settings": asdict(self._settings.get())}
+
+    @_reply
+    def snapshot(self) -> dict[str, Any]:
+        with self._events_lock:
+            events, self._events = self._events, []
+        return {"jobs": self._engine.views(), "events": events}
+
+    @_reply
+    def submit(self, operation: str, files: list[str], options: dict[str, Any]) -> None:
+        self._engine.submit(operation, [Path(file) for file in files], options)
+
+    @_reply
+    def cancel(self, job_id: str) -> None:
+        self._engine.cancel(job_id)
+
+    @_reply
+    def retry(self, job_id: str) -> None:
+        self._engine.retry(job_id)
+
+    @_reply
+    def remove(self, job_id: str) -> None:
+        self._engine.remove(job_id)
+
+    @_reply
+    def clear_finished(self) -> None:
+        self._engine.clear_finished()
+
+    @_reply
+    def show_output(self, job_id: str) -> None:
+        self._show(self._engine.output_of(job_id))
+
+    # History ------------------------------------------------------------
+
+    @_reply
+    def history(self, text: str) -> list[dict[str, Any]]:
+        entries = self._history.search(text)
+        for entry in entries:
+            operation = operations.OPERATIONS.get(entry["operation"])
+            entry["title"] = operation.title if operation else entry["operation"]
+            entry["summary"] = operation.summary(entry["options"]) if operation else ""
+        return entries
+
+    def _entry(self, entry: int) -> dict[str, Any]:
+        found = self._history.get(entry)
+        if not found:
+            raise ProcessingError("This entry does not exist any more")
+        return found
+
+    @_reply
+    def history_open(self, entry: int) -> None:
+        output = Path(self._entry(entry)["output"])
+        if not output.is_file():
+            raise ProcessingError("The output file was moved or deleted")
+        os.startfile(output)
+
+    @_reply
+    def history_show(self, entry: int) -> None:
+        self._show(Path(self._entry(entry)["output"]))
+
+    @_reply
+    def history_repeat(self, entry: int) -> None:
+        found = self._entry(entry)
+        source = Path(found["source"])
+        if not source.is_file():
+            raise ProcessingError("The original file was moved or deleted")
+        self._engine.submit(found["operation"], [source], found["options"])
+
+    @_reply
+    def history_remove(self, entry: int) -> None:
+        self._history.remove(entry)
+
+    @_reply
+    def history_clear(self) -> None:
+        self._history.clear()
+
+    # Settings and system ------------------------------------------------
+
+    @_reply
+    def set_setting(self, key: str, value: Any) -> dict[str, Any]:
+        return asdict(self._settings.set(key, value))
+
+    @_reply
+    def choose_output(self) -> dict[str, Any] | None:
+        import webview
+        start = paths.expand(self._settings.get().output_dir)
+        while not start.is_dir() and start != start.parent:
+            start = start.parent
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=str(start))
+        return asdict(self._settings.set("output_dir", _first(chosen))) if chosen else None
+
+    @_reply
+    def open_output_dir(self) -> None:
+        folder = paths.expand(self._settings.get().output_dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        os.startfile(folder)
+
+    @_reply
+    def temp_size(self) -> int:
+        return paths.folder_size(paths.temp_dir())
+
+    @_reply
+    def clear_temp(self) -> None:
+        if self._engine.busy:
+            raise ProcessingError("Wait until all jobs are finished")
+        paths.clear_folder(paths.temp_dir())
+
+    @staticmethod
+    def _show(file: Path) -> None:
+        """Open the folder of a file in Explorer with the file selected."""
+        if not file.is_file():
+            raise ProcessingError("The output file was moved or deleted")
+        # Explorer has its own quoting rules, so the command is one string. Windows
+        # file names cannot contain quotes.
+        subprocess.Popen(f'explorer /select,"{file}"')

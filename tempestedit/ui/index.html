@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TempestEdit</title>
+  <link rel="icon" href="icon.ico">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased">
+  <div id="app-shell" class="relative h-screen flex overflow-hidden">
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-25">
+      <svg viewBox="0 0 420 420" class="absolute -top-24 -right-24 w-[420px] h-[420px]" fill="none">
+        <g class="magic-ring-outer" stroke="var(--slime-color)" stroke-width="1.2" stroke-opacity="0.55">
+          <circle cx="210" cy="210" r="180" stroke-dasharray="10 10"></circle>
+          <circle cx="210" cy="210" r="144" stroke-opacity="0.3"></circle>
+          <polygon points="210,46 352,292 68,292" stroke-opacity="0.25"></polygon>
+        </g>
+      </svg>
+      <svg viewBox="0 0 360 280" class="absolute -bottom-8 left-72 w-[300px] h-[230px]" fill="none">
+        <g class="slime-ornament-body">
+          <path d="M52 195C42 135 96 68 180 68C264 68 318 135 308 195C298 242 246 254 180 254C114 254 62 242 52 195Z" fill="var(--slime-color)" fill-opacity="0.14" stroke="var(--slime-color)" stroke-width="2" stroke-opacity="0.65"></path>
+          <path d="M132 162C140 154 152 154 160 162M200 162C208 154 220 154 228 162" stroke="var(--slime-color)" stroke-width="3.5" stroke-linecap="round"></path>
+          <ellipse cx="136" cy="120" rx="22" ry="9" transform="rotate(-18 136 120)" fill="var(--slime-color)" fill-opacity="0.35"></ellipse>
+        </g>
+      </svg>
+      <svg viewBox="0 0 260 200" class="absolute bottom-4 right-8 w-[240px] h-[180px]" fill="none">
+        <g class="slime-hop-body">
+          <path d="M84 144C78 108 108 70 154 70C200 70 230 108 224 144C218 170 190 178 154 178C118 178 90 170 84 144Z" fill="var(--slime-secondary)" fill-opacity="0.16" stroke="var(--slime-secondary)" stroke-width="2" stroke-opacity="0.6"></path>
+          <path d="M126 124C131 118 139 118 144 124M164 124C169 118 177 118 182 124" stroke="var(--slime-secondary)" stroke-width="2.8" stroke-linecap="round"></path>
+        </g>
+      </svg>
+    </div>
+
+    <aside class="relative z-10 w-64 shrink-0 border-r border-dark-outline-variant/40 bg-dark-surface-container-lowest/90 flex flex-col gap-gutter-md p-gutter-md">
+      <div class="flex items-center gap-gutter-sm px-gutter-sm pt-gutter-xs">
+        <div class="w-10 h-10 rounded-xl bg-dark-surface-container-high border border-status-downloading/40 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined status-accent-text text-headline-lg" aria-hidden="true">handyman</span>
+        </div>
+        <div>
+          <span class="font-headline text-title-md text-dark-on-surface block">TempestEdit</span>
+          <span id="version" class="font-mono text-mono-sm status-accent-text"></span>
+        </div>
+      </div>
+      <nav id="nav" aria-label="TempestEdit navigation" class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 -mr-gutter-sm pr-gutter-sm"></nav>
+      <button id="output-card" type="button" title="Open the output folder" class="p-gutter-md rounded-xl bg-dark-surface-container-low border border-dark-outline-variant/40 hover:border-status-downloading/60 flex flex-col gap-gutter-xs text-left">
+        <span class="w-full flex items-center justify-between font-mono text-mono-sm">
+          <span class="text-dark-on-surface-variant">Output</span>
+          <span id="output-state" class="text-status-complete">READY</span>
+        </span>
+        <span id="output-path" class="w-full font-mono text-mono-sm text-dark-outline truncate"></span>
+      </button>
+    </aside>
+
+    <main id="main" class="relative z-10 flex-1 min-w-0 overflow-y-auto">
+      <div id="page" class="p-gutter-xl flex flex-col gap-gutter-lg max-w-7xl w-full mx-auto"></div>
+    </main>
+
+    <div id="drop-hint" class="pointer-events-none fixed inset-0 z-40 items-center justify-center bg-dark-background/80">
+      <div class="px-gutter-xl py-gutter-lg rounded-xl border-2 border-dashed border-status-downloading bg-dark-surface-container font-headline text-headline-lg">Drop to add files</div>
+    </div>
+
+    <div id="toast" role="status" hidden class="fixed bottom-6 right-6 z-50 max-w-md flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-high border shadow-lg">
+      <span id="toast-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true"></span>
+      <span id="toast-text" class="text-body-md"></span>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

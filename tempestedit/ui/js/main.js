@@ -1,0 +1,113 @@
+// Start, navigation and the regular look at what the jobs are doing.
+
+import { call, request, toast } from './api.js';
+import { SECTIONS } from './catalog.js';
+import { h, icon } from './dom.js';
+import * as batch from './pages/batch.js';
+import * as historyPage from './pages/history.js';
+import * as home from './pages/home.js';
+import * as image from './pages/image.js';
+import * as planned from './pages/planned.js';
+import * as settings from './pages/settings.js';
+import { addFiles, changed, listen, state } from './state.js';
+
+const PAGES = { home, image, batch, history: historyPage, settings };
+const $ = (id) => document.getElementById(id);
+let current = null;
+let leave = () => {};
+
+/** Every page has show(root, section) and may return a function that cleans up. */
+export function open(id) {
+  if (id === current) return;
+  current = id;
+  leave();
+  const page = $('page');
+  page.replaceChildren();
+  $('main').scrollTop = 0;
+  const section = SECTIONS.find((entry) => entry.id === id);
+  leave = (PAGES[id] ?? planned).show(page, section, open) ?? (() => {});
+  drawNavigation();
+}
+
+function drawNavigation() {
+  const active = state.jobs.filter((job) => ['queued', 'running'].includes(job.state)).length;
+  const focused = document.activeElement?.dataset?.page;
+  $('nav').replaceChildren(...SECTIONS.map((section) => h('button', {
+    type: 'button',
+    'data-page': section.id,
+    'aria-current': section.id === current ? 'page' : null,
+    onclick: () => open(section.id),
+    class: 'flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full text-left transition-colors duration-state-change '
+      + (section.id === current ? 'bg-dark-secondary-container text-dark-on-secondary-container'
+        : 'hover:bg-dark-surface-container hover:text-dark-on-surface '
+          + (section.planned ? 'text-dark-outline' : 'text-dark-on-surface-variant')),
+  }, icon(section.icon, 'text-headline-md'),
+  h('span', { class: 'text-label-lg flex-1 truncate' }, section.title),
+  section.planned && h('span', { class: 'font-mono text-mono-sm text-dark-outline' }, 'soon'),
+  section.id === 'batch' && active > 0
+    && h('span', { class: 'font-mono text-mono-sm status-accent-text' }, String(active)))));
+  if (focused) $('nav').querySelector(`[data-page="${focused}"]`)?.focus();
+}
+
+function drawOutput() {
+  const beside = state.settings.output_mode === 'beside';
+  const text = beside ? 'Next to the original' : state.settings.output_dir;
+  $('output-path').textContent = text;
+  $('output-path').title = text;
+  $('output-card').disabled = beside;
+}
+
+// Redrawing between press and release of the mouse would swallow the click.
+let pressed = false;
+document.addEventListener('pointerdown', () => { pressed = true; }, true);
+for (const name of ['pointerup', 'pointercancel']) {
+  document.addEventListener(name, () => setTimeout(() => { pressed = false; }), true);
+}
+
+let previous = '';
+async function poll() {
+  try {
+    const { jobs, events } = await call('snapshot');
+    const text = JSON.stringify(jobs);
+    if (text !== previous && !pressed) {
+      previous = text;
+      state.jobs = jobs;
+      const busy = jobs.some((job) => ['queued', 'running'].includes(job.state));
+      $('app-shell').dataset.busy = String(busy);
+      $('output-state').textContent = busy ? 'WORKING' : 'READY';
+      changed('jobs');
+    }
+    for (const event of events) {
+      if (event.kind === 'files') {
+        addFiles(event);
+        // Files dropped on a page that has no use for them are sorted on the start page.
+        if (!['home', 'image'].includes(current)) open('home');
+      } else toast(event.text, event.kind === 'error');
+    }
+  } finally {
+    setTimeout(poll, 300);
+  }
+}
+
+// The drop itself is handled by Python, which alone gets the full paths.
+let depth = 0;
+const dragging = (value) => { $('app-shell').dataset.drag = String(value); };
+document.addEventListener('dragenter', (event) => {
+  if (event.dataTransfer?.types.includes('Files')) { depth += 1; dragging(true); }
+});
+document.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) dragging(false); });
+document.addEventListener('dragover', (event) => event.preventDefault());
+document.addEventListener('drop', (event) => { event.preventDefault(); depth = 0; dragging(false); }, true);
+
+$('output-card').addEventListener('click', () => request('open_output_dir'));
+listen((what) => {
+  if (what === 'settings') drawOutput();
+  if (what === 'jobs') drawNavigation();
+});
+
+const boot = await call('boot');
+Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges });
+$('version').textContent = `v${boot.version} · local`;
+drawOutput();
+open('home');
+poll();

@@ -1,0 +1,100 @@
+"""Application folders, output names and small file helpers."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from tempestedit import APP_NAME
+
+
+def _root(variable: str) -> Path:
+    override = os.environ.get("TEMPESTEDIT_HOME")
+    if override:
+        return Path(override)
+    return Path(os.environ.get(variable) or Path.home()) / APP_NAME
+
+
+def config_dir() -> Path:
+    return _root("APPDATA")
+
+
+def temp_dir() -> Path:
+    return _root("LOCALAPPDATA") / "temp"
+
+
+def resource(*parts: str) -> Path:
+    """Path of a file shipped with the application."""
+    base = Path(getattr(sys, "_MEIPASS", "")) / "tempestedit" if getattr(sys, "frozen", False) \
+        else Path(__file__).resolve().parent.parent
+    return base.joinpath(*parts)
+
+
+def expand(path: str) -> Path:
+    return Path(os.path.expandvars(os.path.expanduser(path.strip())))
+
+
+def claim(folder: Path, stem: str, suffix: str) -> Path:
+    """Reserve a free file name in `folder`, so that nothing is ever overwritten.
+
+    The empty file created here keeps parallel jobs from picking the same name.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    number = 0
+    while True:
+        target = folder / (f"{stem} ({number}){suffix}" if number else f"{stem}{suffix}")
+        try:
+            target.open("xb").close()
+            return target
+        except FileExistsError:
+            number += 1
+
+
+def publish(work: Path, folder: Path, stem: str) -> Path:
+    """Move a finished file to its final place under a free name."""
+    target = claim(folder, stem, work.suffix)
+    staged = target.with_name(f".{work.parent.name}{work.suffix}.part")
+    try:
+        shutil.move(work, staged)  # may cross drives, so it is not atomic
+        os.replace(staged, target)
+    except BaseException:
+        staged.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        raise
+    return target
+
+
+def folder_size(folder: Path) -> int:
+    total = 0
+    for file in folder.rglob("*"):
+        try:
+            total += file.stat().st_size if file.is_file() else 0
+        except OSError:
+            continue
+    return total
+
+
+def clear_folder(folder: Path) -> None:
+    if folder.is_dir():
+        for child in folder.iterdir():
+            if child.is_dir():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                child.unlink(missing_ok=True)
+
+
+def write_json(path: Path, data: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    staged = path.with_suffix(".tmp")
+    staged.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(staged, path)
+
+
+def read_json(path: Path) -> object | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None

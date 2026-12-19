@@ -1,0 +1,11 @@
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+
+# Design input, kept locally only
+/UI/
+/Specifications

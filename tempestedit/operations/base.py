@@ -1,0 +1,50 @@
+"""What every processing operation has in common.
+
+An operation only turns one input file into one finished file inside a work folder. Queueing,
+parallel runs, output names, history and error reporting are done by the job engine.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from pathlib import Path
+from typing import Any, Callable
+
+from tempestedit.core.detect import FileInfo
+from tempestedit.core.errors import Cancelled
+
+
+class Context:
+    """The line from a running operation back to its job."""
+
+    def __init__(self, cancelled: Callable[[], bool] = lambda: False,
+                 report: Callable[[float], None] = lambda _: None) -> None:
+        self._cancelled = cancelled
+        self._report = report
+
+    def step(self, progress: float) -> None:
+        """Report progress (0 to 1) and stop here if the user cancelled."""
+        if self._cancelled():
+            raise Cancelled
+        self._report(progress)
+
+
+class Operation(ABC):
+    id: str
+    title: str
+
+    @abstractmethod
+    def accepts(self, info: FileInfo) -> bool:
+        """Whether this kind of file can be processed at all."""
+
+    @abstractmethod
+    def clean(self, options: dict[str, Any]) -> dict[str, Any]:
+        """Check the options and fill in defaults; raise ProcessingError if they make no sense."""
+
+    @abstractmethod
+    def summary(self, options: dict[str, Any]) -> str:
+        """The cleaned options in a few words."""
+
+    @abstractmethod
+    def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
+        """Write the result into `folder` and return it."""

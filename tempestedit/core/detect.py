@@ -1,0 +1,144 @@
+"""File detection: what a file really is, judged by its content first.
+
+The extension only decides where the content cannot, for example between plain text formats.
+"""
+
+from __future__ import annotations
+
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+IMAGE, VIDEO, AUDIO, PDF = "image", "video", "audio", "pdf"
+DOCUMENT, EBOOK, ARCHIVE, UNKNOWN = "document", "ebook", "archive", "unknown"
+
+# Different spellings of the same format.
+ALIASES = {"jpeg": "jpg", "jpe": "jpg", "jfif": "jpg", "tif": "tiff", "heif": "heic",
+           "htm": "html", "markdown": "md", "mpg": "mpeg", "m2ts": "ts", "aif": "aiff",
+           "oga": "ogg", "tgz": "gz", "tbz2": "bz2", "txz": "xz", "azw": "azw3"}
+
+_RAW = {"dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "pef", "srw"}
+_TEXT = {"txt": DOCUMENT, "md": DOCUMENT, "html": DOCUMENT, "csv": DOCUMENT, "fb2": EBOOK}
+
+_MAGIC: tuple[tuple[int, bytes, str, str], ...] = (
+    (0, b"\x89PNG\r\n\x1a\n", "png", IMAGE),
+    (0, b"\xff\xd8\xff", "jpg", IMAGE),
+    (0, b"GIF8", "gif", IMAGE),
+    (0, b"II*\x00", "tiff", IMAGE),
+    (0, b"MM\x00*", "tiff", IMAGE),
+    (0, b"\x00\x00\x01\x00", "ico", IMAGE),
+    (0, b"%PDF-", "pdf", PDF),
+    (0, b"fLaC", "flac", AUDIO),
+    (0, b"FLV\x01", "flv", VIDEO),
+    (0, b"\x00\x00\x01\xba", "mpeg", VIDEO),
+    (0, b"\x00\x00\x01\xb3", "mpeg", VIDEO),
+    (0, b"{\\rtf", "rtf", DOCUMENT),
+    (60, b"BOOKMOBI", "mobi", EBOOK),
+    (0, b"7z\xbc\xaf\x27\x1c", "7z", ARCHIVE),
+    (0, b"Rar!\x1a\x07", "rar", ARCHIVE),
+    (0, b"\x1f\x8b", "gz", ARCHIVE),
+    (0, b"BZh", "bz2", ARCHIVE),
+    (0, b"\xfd7zXZ\x00", "xz", ARCHIVE),
+    (257, b"ustar", "tar", ARCHIVE),
+)
+_BRANDS = {b"avif": ("avif", IMAGE), b"avis": ("avif", IMAGE), b"heic": ("heic", IMAGE),
+           b"heix": ("heic", IMAGE), b"hevc": ("heic", IMAGE), b"mif1": ("heic", IMAGE),
+           b"msf1": ("heic", IMAGE), b"M4A ": ("m4a", AUDIO), b"M4B ": ("m4a", AUDIO),
+           b"M4V ": ("m4v", VIDEO), b"qt  ": ("mov", VIDEO)}
+
+
+@dataclass(frozen=True)
+class FileInfo:
+    path: Path
+    format: str
+    kind: str
+    size: int
+
+    @property
+    def mislabeled(self) -> bool:
+        """The extension names another format than the content."""
+        return self.kind == IMAGE and extension(self.path) != self.format
+
+
+def extension(path: Path) -> str:
+    suffix = path.suffix.lower().lstrip(".")
+    return ALIASES.get(suffix, suffix)
+
+
+def _zip_based(path: Path) -> tuple[str, str]:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            names = set(archive.namelist())
+            mimetype = ""
+            if "mimetype" in names and archive.getinfo("mimetype").file_size < 200:
+                mimetype = archive.read("mimetype").decode("ascii", "replace").strip()
+    except Exception:  # damaged or encrypted: still a ZIP by its signature
+        return "zip", ARCHIVE
+    if mimetype == "application/epub+zip":
+        return "epub", EBOOK
+    for marker, fmt in (("opendocument.text", "odt"), ("opendocument.presentation", "odp"),
+                        ("opendocument.spreadsheet", "ods")):
+        if marker in mimetype:
+            return fmt, DOCUMENT
+    for marker, fmt in (("word/document.xml", "docx"), ("xl/workbook.xml", "xlsx"),
+                        ("ppt/presentation.xml", "pptx")):
+        if marker in names:
+            return fmt, DOCUMENT
+    return "zip", ARCHIVE
+
+
+def _identify(path: Path) -> tuple[str, str]:
+    with path.open("rb") as file:
+        head = file.read(4096)
+    named = extension(path)
+
+    if head[:4] in (b"PK\x03\x04", b"PK\x05\x06"):
+        return _zip_based(path)
+    if head[:4] == b"RIFF":
+        return {b"WEBP": ("webp", IMAGE), b"WAVE": ("wav", AUDIO),
+                b"AVI ": ("avi", VIDEO)}.get(head[8:12], ("riff", UNKNOWN))
+    if head[:4] == b"FORM" and head[8:12] in (b"AIFF", b"AIFC"):
+        return "aiff", AUDIO
+    if head[4:8] == b"ftyp":
+        if named == "cr3":
+            return named, IMAGE
+        return _BRANDS.get(head[8:12], ("mp4", VIDEO))
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return ("webm" if b"webm" in head[:64] else "mkv"), VIDEO
+    if head[:4] == b"OggS":
+        if b"OpusHead" in head[:64]:
+            return "opus", AUDIO
+        return ("ogv", VIDEO) if b"theora" in head[:64] else ("ogg", AUDIO)
+    if head[:4] == b"\x30\x26\xb2\x75":
+        return ("wma", AUDIO) if named == "wma" else ("wmv", VIDEO)
+    if head[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
+        return (named, DOCUMENT) if named in ("doc", "xls", "ppt") else ("ole", UNKNOWN)
+    if named in _RAW:
+        return named, IMAGE  # most RAW formats look like TIFF from the outside
+    if head[:2] == b"BM" and head[6:10] == bytes(4):
+        return "bmp", IMAGE
+    for offset, magic, fmt, kind in _MAGIC:
+        if head[offset:offset + len(magic)] == magic:
+            return ("azw3", kind) if fmt == "mobi" and named == "azw3" else (fmt, kind)
+    if head[:1] == b"\x47" and head[188:189] == b"\x47" and head[376:377] == b"\x47":
+        return "ts", VIDEO
+    if head[:3] == b"ID3":
+        return ("flac" if named == "flac" else "mp3"), AUDIO
+    if head[:2] not in (b"\xff\xfe", b"\xfe\xff") and len(head) > 2 \
+            and head[0] == 0xFF and head[1] & 0xE0 == 0xE0:
+        # Both start with a sync word; layer 00 is reserved in MP3 and used by AAC.
+        return ("aac" if head[1] & 0x06 == 0 else "mp3"), AUDIO
+
+    if b"\x00" not in head or head[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        if b"<svg" in head.lower() and named not in ("html", "md"):
+            return "svg", IMAGE
+        if named in _TEXT:
+            return named, _TEXT[named]
+        if head.lstrip()[:14].lower() == b"<!doctype html":
+            return "html", DOCUMENT
+    return named or "unknown", UNKNOWN
+
+
+def detect(path: Path) -> FileInfo:
+    fmt, kind = _identify(path)
+    return FileInfo(path, fmt, kind, path.stat().st_size)
