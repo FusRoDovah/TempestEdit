@@ -99,7 +99,7 @@ export function editGroups(options, set, crop) {
 
 /**
  * The crop box on top of a picture. The page puts `layer` into the same positioned box as the
- * <img> `picture`. `options.crop` holds the result in parts of the picture.
+ * <img> or <video> `picture`. `options.crop` holds the result in parts of the picture.
  */
 export function cropTool(picture, getOptions, changed) {
   const corner = (name, style) => h('span', { 'data-corner': name, class: `absolute w-3 h-3 rounded-full bg-status-downloading ${style}` });
@@ -121,7 +121,7 @@ export function cropTool(picture, getOptions, changed) {
     setRatio(value) {
       tool.ratio = value;
       if (value) { // the largest centred box of this shape
-        const wanted = Number(value) * picture.naturalHeight / picture.naturalWidth;
+        const wanted = Number(value) * (picture.videoHeight ?? picture.naturalHeight) / (picture.videoWidth ?? picture.naturalWidth);
         const [w, t] = wanted > 1 ? [1, 1 / wanted] : [wanted, 1];
         getOptions().crop = [(1 - w) / 2, (1 - t) / 2, (1 + w) / 2, (1 + t) / 2];
       }

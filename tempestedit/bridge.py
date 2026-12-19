@@ -17,11 +17,18 @@ from tempestedit.core.detect import detect
 from tempestedit.core.errors import ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
+from tempestedit.core.player import Player
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
 
 log = logging.getLogger(__name__)
 
 MAX_IMPORT = 5000
+_TYPES = {
+    "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif)",),
+    "audio": ("Sound and video (*.mp3;*.wav;*.flac;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.aiff;*.mp4;*.mkv;"
+              "*.mov;*.webm)", "All files (*.*)"),
+    "subtitle": ("Subtitles (*.srt;*.ass;*.ssa;*.vtt;*.sub)",),
+}
 
 
 def _reply(method: Callable[..., Any]) -> Callable[..., dict[str, Any]]:
@@ -75,6 +82,7 @@ class Bridge:
         self._history = history
         self._preview_dir = preview_dir
         self._compressed = previews.Compressed(preview_dir)
+        self._player = Player(preview_dir)
         self._window: Any = None
         self._events: list[dict[str, Any]] = []
         self._events_lock = threading.Lock()
@@ -149,6 +157,40 @@ class Bridge:
     @_reply
     def animation_result(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
         return previews.animation_result(Path(path), options, self._preview_dir)
+
+    # Video and audio ----------------------------------------------------
+
+    @_reply
+    def choose_one(self, kind: str) -> str | None:
+        """Let the user choose one file that is used by an option."""
+        import webview
+        chosen = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=_TYPES[kind])
+        return _first(chosen) if chosen else None
+
+    @_reply
+    def media_facts(self, path: str) -> dict[str, Any]:
+        return asdict(media.inspect(Path(path)))
+
+    @_reply
+    def media_url(self, path: str) -> str:
+        return self._player.url(Path(path))
+
+    @_reply
+    def media_playable(self, path: str) -> str:
+        return self._player.playable(Path(path))
+
+    @_reply
+    def media_wave(self, path: str) -> str:
+        return self._player.wave(Path(path))
+
+    @_reply
+    def media_sample(self, operation: str, path: str, options: dict[str, Any], clip: str,
+                     position: float) -> dict[str, Any]:
+        return self._player.sample(operation, Path(path), options, Path(clip), position)
+
+    @_reply
+    def release_player(self) -> None:
+        self._player.release()
 
     # PDF ----------------------------------------------------------------
 

@@ -9,7 +9,7 @@ import sys
 from logging.handlers import RotatingFileHandler
 
 from tempestedit import APP_NAME
-from tempestedit.core import paths
+from tempestedit.core import media, paths
 
 log = logging.getLogger("tempestedit")
 
@@ -60,5 +60,6 @@ def main() -> None:
     log.info("Started")
     webview.start(icon=str(paths.resource("ui", "icon.ico")), private_mode=True)
     engine.shutdown()
+    media.stop_all()
     paths.clear_folder(paths.temp_dir())
     log.info("Closed")

@@ -3,6 +3,7 @@
 import { call, request, toast } from './api.js';
 import { SECTIONS } from './catalog.js';
 import { h, icon } from './dom.js';
+import * as audio from './pages/audio.js';
 import * as batch from './pages/batch.js';
 import * as historyPage from './pages/history.js';
 import * as gif from './pages/gif.js';
@@ -11,9 +12,10 @@ import * as image from './pages/image.js';
 import * as pdf from './pages/pdf.js';
 import * as planned from './pages/planned.js';
 import * as settings from './pages/settings.js';
+import * as video from './pages/video.js';
 import { addFiles, changed, listen, state } from './state.js';
 
-const PAGES = { home, image, gif, pdf, batch, history: historyPage, settings };
+const PAGES = { home, image, gif, pdf, video, audio, batch, history: historyPage, settings };
 const $ = (id) => document.getElementById(id);
 let current = null;
 let leave = () => {};
@@ -83,7 +85,7 @@ async function poll() {
       if (event.kind === 'files') {
         addFiles(event);
         // Files dropped on a page that has no use for them are sorted on the start page.
-        if (!['home', 'image', 'gif', 'pdf'].includes(current)) open('home');
+        if (!['home', 'image', 'gif', 'pdf', 'video', 'audio'].includes(current)) open('home');
       } else toast(event.text, event.kind === 'error');
     }
   } finally {

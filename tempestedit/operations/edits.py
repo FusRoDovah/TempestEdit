@@ -18,7 +18,7 @@ RESIZE = ("none", "percent", "fit", "exact")
 FILTERS = ("none", "grayscale", "sepia", "invert")
 TEXT_PLACES = ("top", "middle", "bottom")
 MAX_PIXELS = 250_000_000
-_FULL = [0.0, 0.0, 1.0, 1.0]
+FULL = [0.0, 0.0, 1.0, 1.0]
 _COLORS = ("brightness", "contrast", "saturation")
 
 
@@ -59,7 +59,7 @@ def clean(options: dict[str, Any]) -> dict[str, Any]:
     if resize == "exact" and not (width and height):
         raise ProcessingError("Enter a width and a height")
     try:
-        left, top, right, bottom = (min(1.0, max(0.0, float(v))) for v in options.get("crop") or _FULL)
+        left, top, right, bottom = (min(1.0, max(0.0, float(v))) for v in options.get("crop") or FULL)
     except (TypeError, ValueError):
         raise ProcessingError("The crop area is not valid") from None
     if right <= left or bottom <= top:
@@ -86,7 +86,7 @@ def clean(options: dict[str, Any]) -> dict[str, Any]:
 
 def summary(options: dict[str, Any]) -> list[str]:
     parts = []
-    if options["crop"] != _FULL:
+    if options["crop"] != FULL:
         parts.append("cropped")
     if options["rotate"]:
         parts.append(f"turned {options['rotate']}°")
@@ -97,26 +97,26 @@ def summary(options: dict[str, Any]) -> list[str]:
     elif options["resize"] != "none":
         sides = " × ".join(str(options[side] or "auto") for side in ("width", "height"))
         parts.append(("fit " if options["resize"] == "fit" else "") + sides)
-    if _changes_look(options):
+    if changes_look(options):
         parts.append("colours changed")
     if options["text"]:
         parts.append("with text")
     return parts
 
 
-def _changes_look(options: dict[str, Any]) -> bool:
+def changes_look(options: dict[str, Any]) -> bool:
     return (any(options[key] != 100 for key in _COLORS) or options["filter"] != "none"
             or options["blur"] > 0 or options["sharpen"] > 0)
 
 
 def needs_color(options: dict[str, Any]) -> bool:
     """Whether the changes need a picture in RGB instead of its own colour mode."""
-    return _changes_look(options) or bool(options["text"])
+    return changes_look(options) or bool(options["text"])
 
 
 def turn(image: Image.Image, options: dict[str, Any]) -> Image.Image:
     """Crop, rotate and flip. Works without loss in every colour mode."""
-    if options["crop"] != _FULL:
+    if options["crop"] != FULL:
         left, top, right, bottom = options["crop"]
         x, y = min(image.width - 1, round(left * image.width)), \
             min(image.height - 1, round(top * image.height))
@@ -152,7 +152,7 @@ def target_size(size: tuple[int, int], options: dict[str, Any]) -> tuple[int, in
 
 def look(image: Image.Image, options: dict[str, Any]) -> Image.Image:
     """Colours, filters and text on an RGB or RGBA picture. Transparency is left alone."""
-    if _changes_look(options):
+    if changes_look(options):
         alpha = image.getchannel("A") if image.mode == "RGBA" else None
         image = image.convert("RGB")
         for key, tool in zip(_COLORS, (ImageEnhance.Brightness, ImageEnhance.Contrast,
@@ -201,6 +201,11 @@ def _wrap(text: str, font: Any, width: float) -> str:
                 line = longer
         lines.append(line)
     return "\n".join(lines)
+
+
+def text_layer(size: tuple[int, int], options: dict[str, Any]) -> Image.Image:
+    """Only the text on a transparent picture, its colours multiplied with its transparency."""
+    return _write(Image.new("RGBA", size), options)
 
 
 def _write(image: Image.Image, options: dict[str, Any]) -> Image.Image:

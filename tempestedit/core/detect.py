@@ -12,6 +12,7 @@ from typing import BinaryIO
 
 IMAGE, VIDEO, AUDIO, PDF = "image", "video", "audio", "pdf"
 DOCUMENT, EBOOK, ARCHIVE, UNKNOWN = "document", "ebook", "archive", "unknown"
+SUBTITLE = "subtitle"
 
 # Different spellings of the same format.
 ALIASES = {"jpeg": "jpg", "jpe": "jpg", "jfif": "jpg", "tif": "tiff", "heif": "heic",
@@ -19,7 +20,8 @@ ALIASES = {"jpeg": "jpg", "jpe": "jpg", "jfif": "jpg", "tif": "tiff", "heif": "h
            "oga": "ogg", "tgz": "gz", "tbz2": "bz2", "txz": "xz", "azw": "azw3"}
 
 _RAW = {"dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "pef", "srw"}
-_TEXT = {"txt": DOCUMENT, "md": DOCUMENT, "html": DOCUMENT, "csv": DOCUMENT, "fb2": EBOOK}
+_TEXT = {"txt": DOCUMENT, "md": DOCUMENT, "html": DOCUMENT, "csv": DOCUMENT, "fb2": EBOOK,
+         "srt": SUBTITLE, "ass": SUBTITLE, "ssa": SUBTITLE, "vtt": SUBTITLE, "sub": SUBTITLE}
 
 _MAGIC: tuple[tuple[int, bytes, str, str], ...] = (
     (0, b"\x89PNG\r\n\x1a\n", "png", IMAGE),

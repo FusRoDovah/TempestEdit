@@ -21,14 +21,17 @@ function dropzone() {
 function fileList(open) {
   if (!state.files.length) return [];
   const images = state.files.filter((file) => file.operations.includes('image.convert')).length;
-  const moving = state.files.filter((file) => file.animated || file.kind === 'video').length;
-  const pdfs = state.files.filter((file) => file.kind === 'pdf').length;
+  const moving = state.files.filter((file) => file.animated).length;
+  const count = (kind) => state.files.filter((file) => file.kind === kind).length;
+  const pdfs = count('pdf');
   return [h('section', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' },
     h('div', { class: 'flex items-center justify-between gap-gutter-md' },
       h('h2', { class: 'font-headline text-headline-md' }, plural(state.files.length, 'file')),
-      h('div', { class: 'flex gap-gutter-sm' },
+      h('div', { class: 'flex flex-wrap justify-end gap-gutter-sm' },
         button('Clear', () => removeFiles(state.files.map((file) => file.path))),
         moving > 0 && button(`Open GIF & Animation (${moving})`, () => open('gif'), true),
+        count('audio') > 0 && button(`Open Audio Tools (${count('audio')})`, () => open('audio'), true),
+        count('video') > 0 && button(`Open Video Tools (${count('video')})`, () => open('video'), true),
         pdfs > 0 && button(`Open PDF Tools (${pdfs})`, () => open('pdf'), true),
         images > 0 && button(`Edit ${plural(images, 'image')}`, () => open('image'), true))),
     h('div', { class: 'max-h-72 overflow-y-auto flex flex-col gap-gutter-xs pr-gutter-xs' },

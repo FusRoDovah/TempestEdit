@@ -25,10 +25,20 @@ export const SECTIONS = [
     ['Protect & Unlock PDF', 'Passwords and permissions, AES-256', 'lock', 'protect'],
     ['Export PDF', 'Pages as PNG, JPG, TIFF or text', 'image', 'convert'],
   ], planned: ['Edit PDF', 'PDF to Word', 'OCR for PDF'] },
-  { id: 'video', title: 'Video Tools', icon: 'movie', planned: [
-    'Convert video', 'Trim and merge video', 'Compress video', 'Subtitles', 'Video information'] },
-  { id: 'audio', title: 'Audio Tools', icon: 'music_note', planned: [
-    'Convert audio', 'Trim and merge audio', 'Normalize and effects', 'Audio tags'] },
+  { id: 'video', title: 'Video Tools', icon: 'movie', tools: [
+    ['Cut & Join Video', 'Trim, split, reorder and merge', 'content_cut'],
+    ['Convert Video', 'MP4, MKV, WebM, MOV, AVI and more', 'transform'],
+    ['Compress Video', 'By quality or to a file size', 'compress'],
+    ['Edit Video', 'Crop, turn, speed, text, watermark', 'movie'],
+    ['Subtitles', 'Add, take out, convert, move in time', 'subtitles'],
+  ] },
+  { id: 'audio', title: 'Audio Tools', icon: 'music_note', tools: [
+    ['Convert Audio', 'MP3, M4A, OGG, Opus, FLAC, WAV and more', 'transform'],
+    ['Extract Audio from Video', 'With or without conversion', 'music_note'],
+    ['Cut & Join Audio', 'Trim, split, reorder and merge', 'content_cut'],
+    ['Improve Audio', 'Loudness, noise, bass, pauses', 'graphic_eq'],
+    ['Audio Tags', 'Title, artist, album, cover', 'sell'],
+  ] },
   { id: 'document', title: 'Document Tools', icon: 'description', planned: [
     'Document to PDF', 'Convert documents', 'Extract text'] },
   { id: 'ebook', title: 'Ebook Tools', icon: 'menu_book', planned: [
@@ -43,4 +53,4 @@ export const SECTIONS = [
 ];
 
 export const KINDS = { image: 'image', video: 'movie', audio: 'music_note', pdf: 'picture_as_pdf',
-  document: 'description', ebook: 'menu_book', archive: 'folder_zip', unknown: 'draft' };
+  document: 'description', ebook: 'menu_book', archive: 'folder_zip', subtitle: 'subtitles', unknown: 'draft' };
