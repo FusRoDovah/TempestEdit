@@ -53,9 +53,6 @@ node --test tests/
 cd tools\ui && npm install && npm run build
 ```
 
-Bundled fonts: Space Grotesk and Space Mono (SIL Open Font License), Ubuntu (Ubuntu Font Licence),
-Material Symbols (Apache License 2.0).
-
 ## Timeline keys
 
 | Key | |
@@ -65,3 +62,11 @@ Material Symbols (Apache License 2.0).
 | Click, Shift, Ctrl | Select one, a range, or several frames |
 | Delete | Delete the selected frames |
 | Ctrl + D / Z / A | Duplicate, undo, select all |
+
+## License
+
+TempestEdit is free software under the [GNU General Public License 3.0](LICENSE).
+
+Bundled fonts keep their own licenses: Space Grotesk and Space Mono (SIL Open Font License), Ubuntu
+(Ubuntu Font Licence), Material Symbols (Apache License 2.0). FFmpeg is downloaded separately and is
+licensed under the GPL 3.0.
