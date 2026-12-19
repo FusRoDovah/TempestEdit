@@ -1,6 +1,7 @@
 // Controls for the changes that images and animations have in common (see operations/edits.py).
 
-import { button, h, icon, labelled, select } from './dom.js';
+import { request } from './api.js';
+import { button, checkbox, h, icon, iconButton, labelled, select } from './dom.js';
 
 export const defaults = () => ({ crop: [0, 0, 1, 1], rotate: 0, flip_h: false, flip_v: false,
   resize: 'none', width: '', height: '', percent: 50,
@@ -12,6 +13,8 @@ const FILTERS = [['none', 'None'], ['grayscale', 'Grayscale'], ['sepia', 'Sepia'
 const PLACES = [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']];
 const RATIOS = [['', 'Free'], ['1', '1 : 1'], [String(16 / 9), '16 : 9'], [String(4 / 3), '4 : 3'], [String(9 / 16), '9 : 16']];
 const opened = new Set(['Size']); // which groups are open, for both pages
+
+export const unfold = (title) => opened.add(title);
 
 /** A group that can be folded. `active` marks groups with changes. */
 export function group(title, active, ...children) {
@@ -47,6 +50,18 @@ export const colorField = (text, options, key, set) =>
     h('span', { class: 'text-body-sm' }, text),
     h('input', { type: 'color', value: options[key], class: 'w-10 h-6 bg-transparent', oninput: (event) => set(key, event.target.value) }));
 
+/** A row to choose one more file, for example a watermark. */
+export function chooser(kind, options, key, changed) {
+  const name = options[key].split(/[\\/]/).pop();
+  return h('div', { class: 'flex items-center gap-gutter-sm' },
+    button('Choose File', async () => {
+      const path = await request('choose_one', kind);
+      if (path) changed(key, path, true);
+    }),
+    h('span', { class: 'caption truncate flex-1', title: options[key] }, name || 'No file chosen'),
+    name && iconButton('close', 'Remove', () => changed(key, '', true)));
+}
+
 /**
  * set(key, value, redraw) stores a value; redraw rebuilds the panel.
  * crop is the crop tool of the page.
@@ -63,8 +78,10 @@ export function editGroups(options, set, crop) {
       options.resize === 'percent' && number('PERCENT', options, 'percent', set),
       ['fit', 'exact'].includes(options.resize) && h('div', { class: 'grid grid-cols-2 gap-gutter-sm' },
         number(fit ? 'MAX WIDTH (PX)' : 'WIDTH (PX)', options, 'width', set, fit ? 'any' : ''),
-        number(fit ? 'MAX HEIGHT (PX)' : 'HEIGHT (PX)', options, 'height', set, fit ? 'any' : ''))),
-    group('Crop & Rotate', differs('crop', 'rotate', 'flip_h', 'flip_v'),
+        number(fit ? 'MAX HEIGHT (PX)' : 'HEIGHT (PX)', options, 'height', set, fit ? 'any' : '')),
+      options.resize === 'exact' && 'exact_mode' in options && labelled('IF THE SHAPE IS DIFFERENT', select([['stretch', 'Stretch'], ['crop', 'Cut off what is too much'], ['pad', 'Add transparent edges']], options.exact_mode, (value) => set('exact_mode', value))),
+      options.resize !== 'none' && 'sharp_pixels' in options && checkbox('Keep hard pixels (pixel art)', options.sharp_pixels, (value) => set('sharp_pixels', value))),
+    group('Crop & Rotate', differs('crop', 'rotate', 'flip_h', 'flip_v') || Boolean(options.tilt),
       h('div', { class: 'flex flex-wrap items-center gap-gutter-sm' },
         button(crop.active ? 'Finish Crop' : 'Crop', () => crop.toggle(), crop.active),
         tool('rotate_left', 'Rotate left', () => set('rotate', (options.rotate + 270) % 360, true)),
@@ -77,7 +94,8 @@ export function editGroups(options, set, crop) {
           crop.draw();
         })),
       crop.active && labelled('SHAPE', select(RATIOS, crop.ratio, (value) => crop.setRatio(value))),
-      crop.active && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Draw a box on the picture, move it, or pull its corners.')),
+      crop.active && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Draw a box on the picture, move it, or pull its corners.'),
+      'tilt' in options && slider('ANY ANGLE', options, 'tilt', [-180, 180], set, '°')),
     group('Colours', differs('brightness', 'contrast', 'saturation', 'filter', 'blur', 'sharpen'),
       slider('BRIGHTNESS', options, 'brightness', [0, 300], set),
       slider('CONTRAST', options, 'contrast', [0, 300], set),

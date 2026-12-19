@@ -2,9 +2,9 @@
 
 import { request, toast } from '../api.js';
 import { button, checkbox, h, labelled, plural, select } from '../dom.js';
-import { defaults, editGroups, group, number, slider, tabs } from '../edits.js';
+import { chooser, defaults, editGroups, group, number, slider, tabs } from '../edits.js';
 import { state } from '../state.js';
-import { avPage, chooser } from './av.js';
+import { avPage } from './av.js';
 
 const FORMATS = [['mp4', 'MP4 (plays everywhere)'], ['mkv', 'MKV (holds everything)'], ['webm', 'WebM (for websites)'],
   ['mov', 'MOV (Apple)'], ['m4v', 'M4V'], ['ts', 'TS'], ['avi', 'AVI (old devices)'], ['wmv', 'WMV'], ['flv', 'FLV'], ['mpeg', 'MPEG-2']];

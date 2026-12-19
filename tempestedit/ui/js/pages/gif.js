@@ -2,44 +2,55 @@
 
 import { call, request, toast } from '../api.js';
 import { arrange } from '../arrange.js';
-import { button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
-import { colorField, cropTool, defaults, editGroups, group, number, slider, tabs } from '../edits.js';
+import { button, change, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
+import { cropTool, defaults, tabs, unfold } from '../edits.js';
+import { layerTool } from '../overlay.js';
 import { Project } from '../project.js';
 import { browseFiles, listen, state } from '../state.js';
+import { optionPanel } from './gif_options.js';
+import { join, moving, start, still, videoPart } from './gif_sources.js';
 
 const OPERATION = 'animation';
-const FORMATS = [['gif', 'GIF (works everywhere)'], ['webp', 'WebP (small, modern)'], ['apng', 'APNG (lossless)'],
-  ['avif', 'AVIF (smallest, slower)'], ['mp4', 'MP4 video'], ['webm', 'WebM video'],
-  ['png-zip', 'All frames as PNG (ZIP)'], ['jpg-zip', 'All frames as JPG (ZIP)']];
-const WITH_QUALITY = ['webp', 'avif', 'mp4', 'webm', 'jpg-zip'];
-const WITH_LOOP = ['gif', 'webp', 'apng'];
-const fresh = () => ({ ...defaults(), format: 'gif', quality: 80, colors: 255, dither: true, lossy: 0, speed: 100,
-  every: 1, reverse: false, boomerang: false, forever: true, fade_in: 0, fade_out: 0, background: '#ffffff' });
+const VIEWS = { editor, start, join, still, videoPart };
+const THUMBNAIL = 480; // longest side of the small pictures, see core/previews.py
+// These change when or how frames are written, not what a single frame looks like.
+const NOT_VISIBLE = ['format', 'quality', 'colors', 'dither', 'palette', 'lossy', 'full', 'dedupe', 'dedupe_fuzz', 'speed', 'total_ms', 'every',
+  'reverse', 'boomerang', 'boomerang_ends', 'repeat', 'hold', 'loops', 'fade_in', 'fade_out', 'crossfade', 'crossfade_steps', 'crossfade_loop',
+  'sheet_columns', 'sheet_gap', 'sheet_edge', 'bitmap', 'bit_order', 'threshold', 'motion_amount', 'motion_rounds', 'motion_frames', 'motion_ms'];
+const fresh = () => ({ ...state.defaults[OPERATION], ...defaults(), layers: [] });
+const look = (options) => JSON.stringify(Object.entries(options).filter(([key]) => !NOT_VISIBLE.includes(key)));
 
 // Kept while the program runs, so switching pages loses nothing.
-let options = fresh();
+let options = null;
 let project = null;
-let video = null; // the video whose part is being chosen
+let source = null; // the video or image whose use is being chosen
+let section = 'save';
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
-const usable = () => state.files.filter((file) => file.animated || file.kind === 'video');
-const stills = () => state.files.filter((file) => file.operations.includes('image.convert'));
 
 export function show(root) {
   let leave = () => {};
   let here = true;
-  const go = (view, ...args) => {
+  const go = (name) => {
     if (!here) return; // reading a file took longer than the visit; the next one shows it
+    if (name === 'start') source = null;
     leave();
     root.replaceChildren();
-    leave = view(root, go, ...args) ?? (() => {});
+    leave = VIEWS[name](root, { go, source, pick, open: (...args) => open(go, ...args) }) ?? (() => {});
   };
-  go(project ? editor : video ? videoPart : start);
+  const pick = (file) => {
+    if (file.animated) { open(go, [file]); return; }
+    source = file;
+    go(origin());
+  };
+  go(project ? 'editor' : origin());
   return () => { here = false; leave(); };
 }
 
-async function open(go, files, part) {
-  const opened = new Project();
+const origin = () => (!source ? 'start' : source.kind === 'video' ? 'videoPart' : 'still');
+
+async function open(go, files, part, more = {}) {
   toast(files.length > 1 ? `Reading ${files.length} files…` : `Reading ${files[0].name}…`);
+  const opened = new Project();
   const problems = [];
   for (const file of files) {
     try {
@@ -50,116 +61,18 @@ async function open(go, files, part) {
   }
   if (problems.length) toast(problems.length > 1 ? `${problems.length} files were skipped. ${problems[0]}` : problems[0], true);
   if (!opened.frames.length) return;
+  if (opened.damaged) toast(`This file is damaged. ${plural(opened.frames.length, 'frame')} could be read; save them to repair it`, true);
   opened.history = []; // adding the files is not a step to undo
   project = opened;
-  options = { ...fresh(), forever: opened.forever };
-  go(editor);
-}
-
-// Choosing a source -----------------------------------------------------
-
-function start(root, go) {
-  const pick = (file) => {
-    if (file.kind !== 'video') return open(go, [file]);
-    video = file;
-    return go(videoPart);
-  };
-  function draw() {
-    const files = usable();
-    const pictures = stills();
-    root.replaceChildren(
-      heading('GIF & Animation', 'Edit, optimize and convert GIF, WebP, APNG, AVIF and video', button('Add Files', browseFiles, !files.length && !pictures.length)),
-      pictures.length > 1 ? h('section', { class: 'card p-gutter-lg flex items-center justify-between gap-gutter-md' },
-        h('div', { class: 'flex items-center gap-gutter-md' }, icon('animated_images', 'text-headline-lg status-accent-text'),
-          h('div', {}, h('h2', { class: 'font-title text-title-md' }, `Animation from ${pictures.length} images`),
-            h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Every added image becomes one frame, in the order of the list.'))),
-        button('Create', () => open(go, pictures), true)) : '',
-      files.length ? h('section', { class: 'grid grid-cols-1 lg:grid-cols-2 gap-gutter-md' }, files.map((file) =>
-        h('button', { type: 'button', class: 'card p-gutter-md flex items-center gap-gutter-md text-left hover:!border-status-downloading/60', title: file.path, onclick: () => pick(file) },
-          icon(file.kind === 'video' ? 'movie' : 'gif_box', 'text-headline-lg status-accent-text'),
-          h('span', { class: 'flex-1 min-w-0' }, h('span', { class: 'font-title text-title-md block truncate' }, file.name),
-            h('span', { class: 'caption' }, `${file.format.toUpperCase()} · ${size(file.size)}`)),
-          h('span', { class: 'caption' }, file.kind === 'video' ? 'Choose part' : 'Edit')))) : '',
-      !files.length && pictures.length < 2 ? empty('gif_box', 'Drop an animation, a video, or several images here.') : '');
-  }
-  draw();
-  return listen((what) => { if (what === 'files') draw(); });
-}
-
-// Choosing a part of a video --------------------------------------------
-
-function videoPart(root, go) {
-  const file = video;
-  const part = { start: 0, end: 5, fps: 12 };
-  const picture = h('img', { class: 'max-w-full max-h-full object-contain', alt: 'Video frame', hidden: true });
-  const facts = h('p', { class: 'caption tabular-nums' });
-  const controls = h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' }, h('p', { class: 'caption' }, 'Reading video…'));
-  let alive = true;
-  let wanted = null;
-  let busy = false;
-
-  async function still(position) {
-    wanted = position;
-    if (busy) return;
-    busy = true;
-    while (wanted !== null && alive) {
-      const at = wanted;
-      wanted = null;
-      try {
-        picture.src = await call('video_still', file.path, at);
-        picture.hidden = false;
-      } catch { /* there may be no picture at the very end */ }
-    }
-    busy = false;
-  }
-
-  function describe() {
-    const length = part.end - part.start;
-    facts.textContent = `${length.toFixed(2)} s · about ${Math.max(0, Math.round(length * part.fps))} frames`;
-    facts.classList.toggle('text-status-paused', length * part.fps > 400);
-  }
-
-  function ready(info) {
-    const end = Math.max(0.1, Math.floor(info.duration * 100) / 100);
-    part.end = Math.min(5, end);
-    const line = (text, key) => {
-      const field = h('input', { type: 'number', step: 0.01, min: 0, max: end, class: 'field !w-28 tabular-nums', value: part[key], 'aria-label': `${text} in seconds`,
-        onchange: () => update(Number(field.value)) });
-      const range = h('input', { type: 'range', step: 0.01, min: 0, max: end, class: 'flex-1 accent-status-downloading', value: part[key], 'aria-label': text,
-        oninput: () => update(Number(range.value)) });
-      const update = (value) => {
-        part[key] = Math.min(end, Math.max(0, value || 0));
-        field.value = part[key];
-        range.value = part[key];
-        describe();
-        still(key === 'end' ? Math.max(0, part.end - 0.05) : part.start);
-      };
-      return h('div', { class: 'flex items-center gap-gutter-md' }, h('span', { class: 'caption w-12' }, text), range, field);
-    };
-    controls.replaceChildren(line('START', 'start'), line('END', 'end'),
-      h('div', { class: 'flex flex-wrap items-center justify-between gap-gutter-md' },
-        h('div', { class: 'flex items-center gap-gutter-md' }, h('span', { class: 'caption' }, 'FRAMES PER SECOND'),
-          tabs([[8, '8'], [12, '12'], [15, '15'], [24, '24'], [30, '30']], part.fps, (fps) => {
-            part.fps = fps;
-            controls.querySelectorAll('.tab').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.textContent === String(fps))));
-            describe();
-          })), facts),
-      h('div', { class: 'flex justify-end' }, button('Load Frames', () => open(go, [file], part), true)));
-    describe();
-    still(0);
-  }
-
-  root.append(heading(file.name, 'Choose the part to use', button('Back', () => { video = null; go(start); })),
-    h('div', { class: 'card p-gutter-lg' }, h('div', { class: 'checkered h-[440px] rounded-lg flex items-center justify-center overflow-hidden' }, picture)), controls);
-  call('video_info', file.path).then((info) => alive && ready(info), (error) => {
-    if (alive) controls.replaceChildren(h('p', { class: 'text-status-error' }, error.message));
-  });
-  return () => { alive = false; };
+  options = { ...fresh(), loops: opened.loops, ...more };
+  section = more.motion ? 'time' : 'save';
+  if (more.motion) unfold('Motion');
+  go('editor');
 }
 
 // The editor ------------------------------------------------------------
 
-function editor(root, go) {
+function editor(root, { go }) {
   let alive = true;
   let view = 'frames';
   let playing = false;
@@ -167,47 +80,122 @@ function editor(root, go) {
   let result = null; // { url, mime, size }
   let stale = true;
   let creating = false;
+  let live = null; // the current frame with all changes: { id, url, width, boxes }
+  let rendering = false;
+  let again = false;
+  const unchanged = look(fresh());
+  const layers = { layers: options.layers, selected: options.layers.length - 1, frames: 1,
+    selection: () => {
+      const places = project.frames.flatMap((frame, index) => (project.selected.has(frame.id) ? [index + 1] : []));
+      return places.length ? [places[0], places.at(-1)] : null;
+    } };
 
   const set = (key, value, redraw = false) => {
     options[key] = value;
     outdated();
+    showFrame();
+    render();
     if (redraw) drawPanel();
+  };
+  const layersChanged = (redraw) => {
+    outdated();
+    render();
+    if (redraw) {
+      drawPanel();
+      handles.draw();
+    }
   };
 
   // Player
 
-  const picture = h('img', { class: 'max-w-full max-h-full object-contain', alt: 'Frame' });
+  const picture = h('img', { class: 'max-w-full max-h-full object-contain', alt: 'Frame', onload: () => fit() });
+  const note = h('p', { class: 'absolute inset-x-0 bottom-0 p-gutter-sm text-center text-body-sm text-status-error bg-dark-surface-container-low/90', hidden: true });
   const film = h('div', { class: 'absolute inset-0 flex items-center justify-center', hidden: true });
   const crop = cropTool(picture, () => options, (final) => {
     if (crop.active && view !== 'frames') setView('frames');
     if (final) outdated();
     drawPanel();
+    showFrame();
+    render();
   });
+  const handles = layerTool(picture, layers, layersChanged);
   const playButton = h('button', { type: 'button', class: 'btn btn-icon', title: 'Play or pause (Space)', 'aria-label': 'Play or pause', onclick: () => play(!playing) });
   const position = h('span', { class: 'caption tabular-nums' });
   const viewTabs = h('div');
   const facts = h('span', { class: 'font-mono text-mono-sm tabular-nums' });
 
+  const changed = () => look(options) !== unchanged || ['sticker', 'doorbell'].includes(options.format);
+  /** A single picture with a motion becomes several frames. */
+  const fullLength = () => (project.frames.length === 1 && options.motion !== 'none' ? options.motion_frames * options.motion_ms : project.length);
+  /** How long a frame is shown with the speed or total length that is set. */
+  const pace = (frame) => (Number(options.total_ms) ? frame.ms * Number(options.total_ms) / project.length : frame.ms * 100 / options.speed);
+
+  /** The picture keeps its size on the screen, whether it is a thumbnail or the changed frame. */
+  function fit() {
+    const area = picture.parentElement;
+    if (!area || !picture.naturalWidth) return;
+    const { naturalWidth: width, naturalHeight: height } = picture;
+    const real = live?.url === picture.src ? live.width / width : Math.max(1, Math.max(project.width, project.height) / THUMBNAIL);
+    const scale = Math.min(real, area.clientWidth / width, area.clientHeight / height);
+    Object.assign(picture.style, { width: `${width * scale}px`, height: `${height * scale}px` });
+  }
+
+  const still = () => !playing && !crop.active && view === 'frames';
+
+  /** Draw the current frame with all changes. Only one at a time; the last change wins. */
+  async function render() {
+    if (!still() || !changed()) {
+      live = null;
+      note.hidden = true;
+      handles.draw([]);
+      showFrame();
+      return;
+    }
+    again = true;
+    if (rendering) return;
+    rendering = true;
+    while (again && alive && still() && changed()) {
+      again = false;
+      const frame = project.frames[project.current];
+      // Layers are arranged on the picture itself, without borders and the like around it.
+      const around = section !== 'layers' || !options.layers.length;
+      try {
+        const made = await call('animation_frame', project.clips[0].path, { ...options, ...project.recipe() }, project.current, around);
+        if (!alive || !still() || !changed() || project.frames[project.current]?.id !== frame.id) continue;
+        live = { ...made, id: frame.id };
+        note.hidden = true;
+        showFrame();
+        handles.draw(made.boxes);
+      } catch (error) {
+        note.textContent = error.message;
+        note.hidden = false;
+      }
+    }
+    rendering = false;
+  }
+
   function play(on) {
+    const turned = playing !== on;
     playing = on;
+    if (turned) render();
     clearTimeout(timer);
     playButton.replaceChildren(icon(on ? 'pause' : 'play_arrow', 'text-title-md'));
-    if (on) timer = setTimeout(tick, project.frames[project.current].ms * 100 / options.speed);
+    if (on) timer = setTimeout(tick, pace(project.frames[project.current]));
   }
 
   function tick() {
     if (!alive || !playing) return;
-    project.current = (project.current + 1) % project.frames.length;
+    project.current = (project.current + (options.reverse ? project.frames.length - 1 : 1)) % project.frames.length;
     showFrame();
-    timer = setTimeout(tick, Math.max(16, project.frames[project.current].ms * 100 / options.speed));
+    timer = setTimeout(tick, Math.max(16, pace(project.frames[project.current])));
   }
 
   function showFrame(scroll = false) {
     const frame = project.frames[project.current];
-    const url = project.picture(frame);
+    const url = live?.id === frame.id ? live.url : project.picture(frame);
     picture.hidden = !url;
     if (url && picture.src !== url) picture.src = url;
-    position.textContent = `${project.current + 1} / ${project.frames.length} · ${Math.round(frame.ms)} ms · ${seconds(project.length * 100 / options.speed)} in total`;
+    position.textContent = `${project.current + 1} / ${project.frames.length} · ${Math.round(frame.ms)} ms · ${seconds(Number(options.total_ms) || fullLength() * 100 / options.speed)} in total${playing && changed() ? ' · the result shows all changes' : ''}`;
     strip.querySelector('[data-current]')?.removeAttribute('data-current');
     const card = strip.children[project.current];
     card?.setAttribute('data-current', '');
@@ -221,27 +209,45 @@ function editor(root, go) {
       if (crop.active) crop.toggle(false);
       if (stale && !creating) create();
     }
+    if (name === 'facts') {
+      play(false);
+      if (crop.active) crop.toggle(false);
+      showFacts();
+    }
     drawView();
+    render();
   }
 
   function drawView() {
-    viewTabs.replaceChildren(tabs([['frames', 'Frames'], ['result', 'Result']], view, setView));
-    film.hidden = view !== 'result';
-    picture.classList.toggle('invisible', view === 'result');
-    playButton.disabled = view === 'result';
+    viewTabs.replaceChildren(tabs([['frames', 'Frames'], ['result', 'Result'], ...(singleSource()?.format === 'gif' ? [['facts', 'File Details']] : [])], view, setView));
+    film.hidden = view === 'frames';
+    picture.classList.toggle('invisible', view !== 'frames');
+    playButton.disabled = view !== 'frames';
     facts.textContent = result && !stale ? (singleSource() ? `${size(singleSource().size)} → ${size(result.size)} · ${change(singleSource().size, result.size)}` : size(result.size)) : '';
     if (view !== 'result') return;
-    const note = (text) => h('p', { class: 'text-body-md text-dark-on-surface-variant px-gutter-lg text-center' }, text);
-    if (creating) film.replaceChildren(note('Creating result…'));
-    else if (result?.problem) film.replaceChildren(note(result.problem));
+    const message = (text) => h('p', { class: 'text-body-md text-dark-on-surface-variant px-gutter-lg text-center' }, text);
+    if (creating) film.replaceChildren(message('Creating result…'));
+    else if (result?.problem) film.replaceChildren(message(result.problem));
     else if (stale) film.replaceChildren(button('Create Result Again', create, true));
     else if (result.mime.startsWith('video')) film.replaceChildren(h('video', { src: result.url, class: 'max-w-full max-h-full', autoplay: true, loop: true, controls: true }));
     else if (result.url) film.replaceChildren(h('img', { src: result.url, class: 'max-w-full max-h-full object-contain', alt: 'Result' }));
-    else film.replaceChildren(note(options.format.endsWith('-zip') ? 'The frames will be saved in a ZIP file.' : 'The result is too large to be shown here.'));
+    else film.replaceChildren(message(options.format.endsWith('-zip') ? 'The frames will be saved in a ZIP file.' : options.format === 'c-array' ? 'The result is a text file with source code.' : 'The result is too large to be shown here.'));
   }
 
-  const singleSource = () => (project.clips.length === 1 && project.clips[0].kind === 'image'
+  const singleSource = () => (project.clips.length === 1 && project.clips[0].kind === 'image' && !project.clips[0].join && !project.clips[0].grid
     ? state.files.find((file) => file.path === project.clips[0].path && file.animated) : null);
+
+  async function showFacts() {
+    const message = (text) => h('p', { class: 'text-body-md text-dark-on-surface-variant' }, text);
+    film.replaceChildren(message('Reading…'));
+    let content;
+    try {
+      content = factsTable(await call('gif_facts', singleSource().path));
+    } catch (error) {
+      content = message(error.message);
+    }
+    if (alive && view === 'facts') film.replaceChildren(content);
+  }
 
   function outdated() {
     if (stale) return;
@@ -288,6 +294,8 @@ function editor(root, go) {
   function edited() {
     outdated();
     drawStrip();
+    render();
+    drawPanel();
     strip.children[project.current]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (playing) play(true);
   }
@@ -313,10 +321,38 @@ function editor(root, go) {
       iconButton('content_copy', 'Duplicate (Ctrl+D)', act(() => project.duplicate())),
       iconButton('arrow_back', 'Move left', act(() => project.shift(-1))),
       iconButton('arrow_forward', 'Move right', act(() => project.shift(1))),
-      iconButton('swap_horiz', count > 1 ? 'Reverse selection' : 'Reverse all', act(() => project.reverse())),
+      button(count > 1 ? 'Reverse Selection' : 'Reverse', act(() => project.reverse())),
+      button(count > 1 ? 'Shuffle Selection' : 'Shuffle', act(() => project.shuffle())),
+      button('Select…', chooseRange),
       count > 0 ? button('Keep Only These', act(() => project.keep())) : '',
       h('span', { class: 'flex items-center gap-gutter-xs ml-auto' }, duration, h('span', { class: 'caption' }, 'ms'),
         button(count ? `Set for ${count}` : 'Set for All', apply)));
+  }
+
+  // Selecting by number or time, to cut long animations without scrolling
+
+  const range = h('div', { class: 'flex flex-wrap items-center gap-gutter-sm', hidden: true });
+  function chooseRange() {
+    range.hidden = !range.hidden;
+    const values = { time: false, from: 1, to: project.frames.length, every: 1 };
+    const field = (text, key, step) => h('label', { class: 'flex items-center gap-gutter-xs' }, h('span', { class: 'caption' }, text),
+      h('input', { type: 'number', min: 0, step, class: 'field !w-24 tabular-nums', value: values[key], oninput: (event) => { values[key] = Number(event.target.value); } }));
+    const draw = () => range.replaceChildren(
+      tabs([[false, 'Frames'], [true, 'Seconds']], values.time, (time) => {
+        Object.assign(values, time ? { time, from: 0, to: Math.ceil(project.length / 10) / 100 } : { time, from: 1, to: project.frames.length });
+        draw();
+      }),
+      field('FROM', 'from', values.time ? 0.01 : 1), field('TO', 'to', values.time ? 0.01 : 1), field('EVERY', 'every', 1),
+      button('Select', () => {
+        const [from, to] = values.time ? project.between(values.from * 1000, values.to * 1000) : [values.from, values.to];
+        project.pick(Math.max(1, Math.round(from)), to, Math.max(1, Math.round(values.every)));
+        if (!project.selected.size) { toast('There are no frames in this range', true); return; }
+        project.current = project.frames.findIndex((frame) => project.selected.has(frame.id));
+        drawStrip();
+        showFrame(true);
+        render();
+      }, true));
+    draw();
   }
 
   const stopKeys = arrange(strip, project, {
@@ -324,6 +360,8 @@ function editor(root, go) {
     selected: () => {
       if (view !== 'frames') setView('frames');
       drawStrip();
+      render();
+      if (section === 'layers') drawPanel();
     },
     edited,
     remove,
@@ -335,6 +373,7 @@ function editor(root, go) {
         project.current = (project.current + step + project.frames.length) % project.frames.length;
         showFrame(true);
         drawTools();
+        render();
       } else return false;
       return true;
     },
@@ -355,28 +394,21 @@ function editor(root, go) {
   const panel = h('div', { class: 'card lg:col-span-4 p-gutter-lg flex flex-col gap-gutter-md' });
 
   function drawPanel() {
-    const { format } = options;
-    const others = usable().filter((file) => file.animated).length;
-    const batch = others > 1 && project.clips.length === 1 && project.clips[0].kind === 'image';
-    panel.replaceChildren(...[
-      labelled('SAVE AS', select(FORMATS, format, (value) => set('format', value, true))),
-      WITH_QUALITY.includes(format) && slider('QUALITY', options, 'quality', [10, 100], set),
-      format === 'gif' && slider('COLOURS', options, 'colors', [4, 255], set, ''),
-      format === 'gif' && slider('LOSSY COMPRESSION', options, 'lossy', [0, 100], set),
-      format === 'gif' && checkbox('Smooth colour gradients (dithering)', options.dither, (value) => set('dither', value)),
-      WITH_LOOP.includes(format) && checkbox('Repeat forever', options.forever, (value) => set('forever', value)),
-      group('Speed & Order', options.speed !== 100 || options.every > 1 || options.reverse || options.boomerang,
-        slider('SPEED', options, 'speed', [10, 400], (key, value) => { set(key, value); showFrame(); }),
-        labelled('FRAMES', select([[1, 'Keep all'], [2, 'Every 2nd (smaller file)'], [3, 'Every 3rd'], [4, 'Every 4th']], options.every, (value) => set('every', Number(value)))),
-        checkbox('Play backwards', options.reverse, (value) => set('reverse', value)),
-        checkbox('Forwards, then backwards', options.boomerang, (value) => set('boomerang', value))),
-      ...editGroups(options, set, crop),
-      group('Fade', options.fade_in > 0 || options.fade_out > 0,
-        h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('FADE IN (MS)', options, 'fade_in', set), number('FADE OUT (MS)', options, 'fade_out', set))),
-      colorField('Background colour', options, 'background', set),
+    const others = moving().filter((file) => file.animated).length;
+    layers.frames = project.frames.length;
+    const page = document.getElementById('main');
+    const scrolled = page.scrollTop;
+    panel.replaceChildren(
+      ...optionPanel({ options, set, crop, still: project.frames.length === 1, layers, layersChanged, section,
+        show: (name) => {
+          section = name;
+          if (crop.active) crop.toggle(false);
+          drawPanel();
+          render();
+        } }),
       h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, 'Save'),
-      batch && h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side, without your changes to single frames', onclick: () => saveAll() }, `Save All ${others} Animations Like This`),
-    ].filter(Boolean));
+      others > 1 && singleSource() ? h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side, without your changes to single frames', onclick: () => saveAll() }, `Save All ${others} Animations Like This`) : '');
+    page.scrollTop = scrolled;
   }
 
   async function save() {
@@ -384,7 +416,7 @@ function editor(root, go) {
   }
 
   async function saveAll() {
-    const files = usable().filter((file) => file.animated).map((file) => file.path);
+    const files = moving().filter((file) => file.animated).map((file) => file.path);
     if (await request('submit', OPERATION, files, options) !== undefined) toast(`${plural(files.length, 'animation')} queued`);
   }
 
@@ -408,30 +440,55 @@ function editor(root, go) {
   const close = () => {
     project.closed = true;
     project = null;
-    go(video ? videoPart : start);
+    go(origin());
   };
   const name = project.clips.length > 1 ? plural(project.clips.length, 'file') : project.clips[0].name;
   root.append(
     heading(name, `${project.width} × ${project.height} px`, button('Add Files', browseFiles), button('Close', close)),
     h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
-      h('div', { class: 'lg:col-span-8 flex flex-col gap-gutter-md min-w-0' },
+      h('div', { class: 'lg:col-span-8 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
         h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
           h('div', { class: 'flex items-center justify-between gap-gutter-md' }, viewTabs, facts),
-          h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, crop.layer, film),
+          h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, note, film),
           h('div', { class: 'flex items-center gap-gutter-md' }, playButton, position, h('span', { class: 'ml-auto w-56' }, insert))),
-        h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' }, tools, strip)),
+        h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' }, tools, range, strip)),
       panel));
   play(false);
   drawView();
   drawPanel();
   drawInsert();
   drawStrip();
+  render();
+  const resized = new ResizeObserver(fit);
+  resized.observe(picture.parentElement);
   const stop = listen((what) => { if (what === 'files') { drawInsert(); drawPanel(); } });
   return () => {
     alive = false;
     clearTimeout(timer);
     stopKeys();
+    resized.disconnect();
     stop();
     if (project) project.onpictures = () => {};
   };
+}
+
+/** How a GIF file is built. */
+function factsTable(facts) {
+  const line = (name, value) => h('div', { class: 'flex justify-between gap-gutter-md' }, h('span', { class: 'caption' }, name),
+    h('span', { class: 'font-mono text-mono-sm tabular-nums text-right' }, value));
+  const columns = ['#', 'ms', 'Size', 'Position', 'Bytes', 'Own colours', 'Transparent', 'Afterwards'];
+  const cells = (frame, index) => [index + 1, frame.ms, `${frame.width} × ${frame.height}`, `${frame.x}, ${frame.y}`, size(frame.size),
+    frame.colors || '–', frame.transparent ? 'yes' : '–', frame.disposal];
+  return h('div', { class: 'w-full h-full overflow-y-auto bg-dark-surface-container-low p-gutter-lg flex flex-col gap-gutter-md' },
+    facts.damaged && h('p', { class: 'text-status-error text-body-sm' }, 'The file is damaged or ends too early. Saving it here repairs it.'),
+    h('div', { class: 'grid grid-cols-2 gap-gutter-sm' },
+      line('VERSION', `GIF${facts.version}`), line('SIZE', `${facts.width} × ${facts.height} px`),
+      line('FILE', size(facts.size)), line('FRAMES', facts.count),
+      line('LENGTH', seconds(facts.length)), line('AVERAGE', facts.length ? `${(facts.count * 1000 / facts.length).toFixed(1)} fps` : '–'),
+      line('PLAYS', facts.plays === 0 ? 'forever' : `${facts.plays} ×`), line('SHARED COLOURS', facts.colors.length || 'none')),
+    facts.comments.length > 0 && h('p', { class: 'text-body-sm' }, `Comment: ${facts.comments.join(' · ')}`),
+    facts.colors.length > 0 && h('div', { class: 'flex flex-wrap' }, facts.colors.map((color) => h('span', { class: 'w-4 h-4', title: color, style: `background:${color}` }))),
+    h('table', { class: 'w-full font-mono text-mono-sm tabular-nums text-left' },
+      h('thead', {}, h('tr', {}, columns.map((name) => h('th', { class: 'caption' }, name)))),
+      h('tbody', {}, facts.frames.map((frame, index) => h('tr', { class: 'border-t border-dark-outline-variant/40' }, cells(frame, index).map((value) => h('td', {}, String(value))))))));
 }

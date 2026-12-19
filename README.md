@@ -11,10 +11,9 @@ ebooks and archives are planned and marked as *soon* in the app.
 - Add files or whole folders; the type is recognised by content, not by file name
 - Crop, rotate, resize, colour, label, convert and compress images: PNG, JPG, WebP, AVIF, TIFF and BMP (also reads ICO and
   still GIF)
-- Create and edit animations frame by frame: order, durations, crop, text, colours, speed, fades
-- Read GIF, WebP, APNG, AVIF and parts of videos; save as GIF, WebP, APNG, AVIF, MP4, WebM or as
-  single frames in a ZIP file
-- Make GIFs smaller with fewer colours, fewer frames and lossy compression
+- Filters, pixel art, distortion, borders, round corners, reflections and captions for images and
+  animations; remove or replace a background of one colour
+- Create and edit animations frame by frame, see [GIF & Animation](#gif--animation)
 - Merge, reorder, turn, duplicate and delete PDF pages, also from several files and with images
 - Split, extract and compress PDF files, with a preview of the compressed pages
 - Protect PDF files with AES-256, set permissions, and remove protection with the right password
@@ -32,9 +31,32 @@ ebooks and archives are planned and marked as *soon* in the app.
 
 Original files are never changed and existing files are never overwritten.
 
+## GIF & Animation
+
+Reads GIF, WebP, APNG, AVIF, images and parts of videos. Writes GIF, WebP, APNG, AVIF, MP4, WebM, MOV,
+WhatsApp stickers, doorbell GIFs, sprite sheets, single frames as ZIP, and C arrays for small displays.
+
+| | |
+| --- | --- |
+| Frames | Reorder, delete, duplicate, reverse, shuffle, select by number or time, set every duration |
+| Time | Backwards, there and back, speed, total length, repeat, hold the last frame, loop count, fades, crossfades |
+| Motion | Bring a still image to life: wave, zoom, pulse, shake, scroll, spin, swing, glitch and more |
+| Picture | Crop, turn by any angle, resize, new canvas, remove the background, trim transparent edges |
+| Effects | Colours, filters, pixel art with classic palettes, halftone, noise, swirl, waves, polaroid, reflection |
+| Layers | Texts with any installed font, moving texts, counters, images and animations on top; blur, pixelate, cover or erase an area. All can be moved with the mouse and limited to some frames |
+| Combine | Several animations side by side, below each other or as a grid; cut sprite sheets into frames |
+| Optimize | Colours, 13 dithering methods, lossy compression, fewer frames, join equal frames |
+| Inspect | Structure of a GIF file frame by frame; save what is left of damaged files |
+
 ## Start
 
-Double-click `TempestEdit.bat`. The first start installs the dependencies and downloads
+**Without Python:** download the ZIP file from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest),
+unpack it and start `TempestEdit.exe`. FFmpeg is included. Windows may warn about an unknown publisher,
+because the program is not signed. Windows 10 needs the
+[WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which is usually installed
+already.
+
+**From source:** double-click `TempestEdit.bat`. The first start installs the dependencies and downloads
 [FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (about 90 MB) into `bin`. Required: Windows 10/11
 and Python 3.11 or newer.
 
@@ -63,6 +85,9 @@ themselves.
 node --test "tests/*.mjs"
 cd tools\ui && npm install && npm run build
 ```
+
+`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.5.0` tests,
+builds and publishes it on GitHub, with the notes from `CHANGELOG.md`.
 
 ## Keys in the timelines and for PDF pages
 

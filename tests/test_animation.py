@@ -11,7 +11,7 @@ from tempestedit.core import media
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import ProcessingError
 from tempestedit.core.frames import Clip, FrameStore
-from tempestedit.operations import Context, animation, find
+from tempestedit.operations import Context, animation, animation_write, find
 from tempestedit.system import tools
 
 op = find("animation")
@@ -95,14 +95,14 @@ def test_a_hole_does_not_show_the_previous_frame(tmp_path):
 
 
 def test_rounding_keeps_the_total_length():
-    rounded = animation._rounded([33.3] * 30, 10, 20)
+    rounded = animation_write.rounded([33.3] * 30, 10, 20)
     assert set(rounded) == {30, 40} and abs(sum(rounded) - 999) <= 10
 
 
 def test_time_changes(tmp_path, store):
     with store.open(Clip(make(tmp_path, "gif"))) as source:
         def line(**options):
-            return [(int(f.stem), d) for f, d in animation.timeline([source], op.clean(options))]
+            return [(int(f.stem), d) for f, d, _ in animation.timeline([source], op.clean(options))]
         assert line() == [(0, 50), (1, 120), (2, 200), (3, 80)]
         assert line(every=2) == [(0, 170), (2, 280)]
         assert line(reverse=True)[0] == (3, 80)

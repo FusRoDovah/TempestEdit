@@ -6,27 +6,26 @@ all changes. That makes every export repeatable and keeps the editor free of hid
 
 from __future__ import annotations
 
-import zipfile
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, NamedTuple
 
 from PIL import Image, ImageChops
 
-from tempestedit.core import media, paths
+from tempestedit.core import paths
 from tempestedit.core.detect import IMAGE, VIDEO, FileInfo
 from tempestedit.core.errors import ProcessingError
-from tempestedit.core.frames import MAX_FRAMES, Clip, Frames, FrameStore
-from tempestedit.operations import edits
+from tempestedit.core.frames import MAX_FRAMES, Clip, Frames, FrameStore, Grid, Join
+from tempestedit.operations import animation_write as writing
+from tempestedit.operations import edits, effects, layers, motion
+from tempestedit.operations.animation_write import GIFS, OPAQUE, TARGETS, WITH_QUALITY, Rendered
 from tempestedit.operations.base import Context, Operation
 from tempestedit.operations.image_convert import READABLE
 
-TARGETS = {"gif": "GIF", "webp": "WebP", "apng": "APNG", "avif": "AVIF", "mp4": "MP4",
-           "webm": "WebM", "png-zip": "PNG frames", "jpg-zip": "JPG frames"}
-WITH_QUALITY = {"webp", "avif", "mp4", "webm", "jpg-zip"}
-_OPAQUE = {"mp4", "jpg-zip"}
 _MAX_SOURCES = 500
+_MAX_OUTPUT = 10_000  # frames after repeating and crossfading
 _MIN_MS, _MAX_MS = 10.0, 60_000.0
+MIXED = ("fit", "fill", "stretch", "original")  # frames that are not as large as the first one
 
 store = FrameStore(paths.temp_dir() / "frames")
 
@@ -43,16 +42,34 @@ def _seconds(value: Any, default: float | None) -> float | None:
     return result
 
 
+def _clean_grid(grid: dict[str, Any]) -> dict[str, Any]:
+    return {"by_size": bool(grid.get("by_size")), "x": edits.number(grid, "x", 1, 20_000, 4),
+            "y": edits.number(grid, "y", 1, 20_000, 4),
+            **{key: edits.number(grid, key, 0, 20_000, 0) for key in ("left", "top", "gap_x", "gap_y")}}
+
+
+def _clean_join(join: dict[str, Any]) -> dict[str, Any]:
+    files = [str(file) for file in join.get("files") or []]
+    if not 2 <= len(files) <= 16:
+        raise ProcessingError("Choose 2 to 16 files to put side by side")
+    return {"files": files, "layout": edits.choice(join, "layout", ("row", "column", "grid"), "row"),
+            "gap": edits.number(join, "gap", 0, 500, 0), "equal": bool(join.get("equal", True))}
+
+
 def clean_clip(given: dict[str, Any]) -> dict[str, Any]:
     return {"path": str(given["path"]) if given.get("path") else None,
             "start": _seconds(given.get("start"), 0.0), "end": _seconds(given.get("end"), None),
-            "fps": edits.number(given, "fps", 1, 60, 12)}
+            "fps": edits.number(given, "fps", 1, 60, 12),
+            "grid": _clean_grid(given["grid"]) if given.get("grid") else None,
+            "join": _clean_join(given["join"]) if given.get("join") else None}
 
 
 def to_clip(clip: dict[str, Any], source: Path) -> Clip:
     """A clip without a path means the file the job runs on."""
-    return Clip(Path(clip["path"]) if clip["path"] else source, clip["start"], clip["end"],
-                clip["fps"])
+    join = clip["join"]
+    return Clip(Path(clip["path"]) if clip["path"] else source, clip["start"], clip["end"], clip["fps"],
+                Grid(**clip["grid"]) if clip["grid"] else None,
+                Join(**{**join, "files": tuple(map(Path, join["files"]))}) if join else None)
 
 
 def _clean_frames(frames: Any, clips: int) -> list[list[Any]] | None:
@@ -71,6 +88,16 @@ def _clean_frames(frames: Any, clips: int) -> list[list[Any]] | None:
     return result
 
 
+def _old_names(options: dict[str, Any]) -> dict[str, Any]:
+    """History entries of version 0.4 and older."""
+    options = dict(options)
+    if isinstance(options.get("dither"), bool):
+        options["dither"] = "floyd" if options["dither"] else "none"
+    if "loops" not in options and options.get("forever") is False:
+        options["loops"] = 1
+    return options
+
+
 class Animation(Operation):
     id = "animation"
     title = "Create animation"
@@ -79,24 +106,47 @@ class Animation(Operation):
         return info.kind == VIDEO or (info.kind == IMAGE and info.format in READABLE)
 
     def clean(self, options: dict[str, Any]) -> dict[str, Any]:
+        options = _old_names(options)
+
+        def number(key: str, low: int, high: int, default: int) -> Any:
+            return edits.number(options, key, low, high, default)
+
         clips = [clean_clip(clip) for clip in options.get("clips") or [{}]]
         if len(clips) > _MAX_SOURCES:
             raise ProcessingError(f"At most {_MAX_SOURCES} files can be combined")
+        fmt = edits.choice(options, "format", TARGETS, "gif")
+        if fmt in ("sticker", "doorbell"):  # these places only take one size
+            side = writing.STICKER_SIDE if fmt == "sticker" else writing.DOORBELL_SIDE
+            options |= {"resize": "exact", "width": side, "height": side,
+                        "exact_mode": "pad" if fmt == "sticker" else "crop"}
         return {
-            **edits.clean(options),
-            "format": edits.choice(options, "format", TARGETS, "gif"),
-            "quality": edits.number(options, "quality", 1, 100, 80),
-            "colors": edits.number(options, "colors", 2, 255, 255),
-            "dither": bool(options.get("dither", True)),
-            "lossy": edits.number(options, "lossy", 0, 100, 0),
-            "speed": edits.number(options, "speed", 10, 1000, 100),
-            "every": edits.number(options, "every", 1, 20, 1),
-            "reverse": bool(options.get("reverse")),
-            "boomerang": bool(options.get("boomerang")),
-            "forever": bool(options.get("forever", True)),
-            "fade_in": edits.number(options, "fade_in", 0, 10_000, 0),
-            "fade_out": edits.number(options, "fade_out", 0, 10_000, 0),
-            "background": edits.color(options, "background", "#ffffff"),
+            **edits.clean(options), **effects.clean(options), **motion.clean(options),
+            "layers": layers.clean(options),
+            "format": fmt, "quality": number("quality", 1, 100, 80),
+            "colors": number("colors", 2, 255, 255),
+            "dither": edits.choice(options, "dither", writing.DITHERS, "floyd"),
+            "palette": edits.choice(options, "palette", ("shared", "frame"), "shared"),
+            "lossy": number("lossy", 0, 100, 0), "full": bool(options.get("full")),
+            "dedupe": bool(options.get("dedupe")), "dedupe_fuzz": number("dedupe_fuzz", 0, 100, 0),
+            "speed": number("speed", 10, 1000, 100),
+            # 0 uses the speed. A key "length" would be a problem: pywebview takes such objects for lists.
+            "total_ms": number("total_ms", 0, 3_600_000, 0),
+            "every": number("every", 1, 20, 1), "reverse": bool(options.get("reverse")),
+            "boomerang": bool(options.get("boomerang")), "boomerang_ends": bool(options.get("boomerang_ends")),
+            "repeat": number("repeat", 1, 100, 1), "hold": number("hold", 0, 60_000, 0),
+            "loops": number("loops", 0, 65_535, 0),
+            "fade_in": number("fade_in", 0, 10_000, 0), "fade_out": number("fade_out", 0, 10_000, 0),
+            "crossfade": number("crossfade", 0, 10_000, 0), "crossfade_steps": number("crossfade_steps", 1, 30, 8),
+            "crossfade_loop": bool(options.get("crossfade_loop", True)),
+            "mixed": edits.choice(options, "mixed", MIXED, "fit"),
+            "align": edits.choice(options, "align", effects.PLACES, "center"),
+            "first_behind": bool(options.get("first_behind")),
+            "sheet_columns": number("sheet_columns", 0, 1000, 0), "sheet_gap": number("sheet_gap", 0, 500, 0),
+            "sheet_edge": bool(options.get("sheet_edge")),
+            "bitmap": edits.choice(options, "bitmap", writing.BITMAPS, "mono"),
+            "bit_order": edits.choice(options, "bit_order", writing.BIT_ORDERS, "horizontal"),
+            "threshold": number("threshold", 0, 100, 50),
+            "background": edits.color(options, "background", "#ffffff"), "solid": bool(options.get("solid")),
             "clips": clips,
             "frames": _clean_frames(options.get("frames"), len(clips)),
         }
@@ -108,15 +158,25 @@ class Animation(Operation):
             parts.append(f"{len(options['frames'])} frames")
         if fmt in WITH_QUALITY:
             parts.append(f"quality {options['quality']}%")
-        if fmt == "gif" and options["colors"] < 255:
+        if fmt in GIFS and options["colors"] < 255:
             parts.append(f"{options['colors']} colours")
-        if fmt == "gif" and options["lossy"]:
+        if fmt in GIFS and options["lossy"]:
             parts.append(f"lossy {options['lossy']}%")
-        if options["speed"] != 100:
+        if options["total_ms"]:
+            parts.append(f"{options['length'] / 1000:g} s long")
+        elif options["speed"] != 100:
             parts.append(f"speed {options['speed']}%")
-        if options["reverse"]:
-            parts.append("reversed")
-        return " · ".join(parts + edits.summary(options))
+        for key, text in (("reverse", "reversed"), ("boomerang", "there and back"), ("crossfade", "crossfade"),
+                          ("motion", motion.MOTIONS[options["motion"]])):
+            if options[key] and text:
+                parts.append(text)
+        return " · ".join(parts + edits.summary(options) + effects.summary(options)
+                          + layers.summary(options["layers"]))
+
+    def inputs(self, info: FileInfo, options: dict[str, Any]) -> list[Path]:
+        if options["clips"][0]["join"]:
+            return [Path(file) for file in options["clips"][0]["join"]["files"]]
+        return [info.path]
 
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
         with ExitStack() as opened:
@@ -126,114 +186,190 @@ class Animation(Operation):
                 def step(part: float, number: int = number) -> None:
                     context.step(0.35 * (number + part) / count)
                 sources.append(opened.enter_context(store.open(to_clip(clip, info.path), step)))
-            rendered = _render(sources, options, folder / "frames", context)
-        fmt = options["format"]
-        suffix = "zip" if fmt.endswith("-zip") else "png" if fmt == "apng" else fmt
-        target = folder / f"result.{suffix}"
+            if options["frames"] is None and any(source.damaged for source in sources):
+                raise ProcessingError("This file is damaged. Open it in the editor to save the part that "
+                                      "can be read")
+            rendered = _render(sources, options, folder / "frames", context, open_reels(options, opened))
+        return writing.write(rendered, options, folder, lambda part: context.step(0.7 + 0.3 * part))
 
-        def encoding(part: float) -> None:
-            context.step(0.7 + 0.3 * part)
 
-        {"gif": _gif, "webp": _webp, "apng": _apng, "avif": _avif, "mp4": _video, "webm": _video,
-         "png-zip": _zip, "jpg-zip": _zip}[fmt](rendered, options, target, encoding)
-        return target
+# Time -----------------------------------------------------------------------
+
+
+class Entry(NamedTuple):
+    file: Path
+    ms: float
+    index: int  # place in the list of chosen frames
+
+
+def chosen(sources: list[Frames], options: dict[str, Any]) -> list[Entry]:
+    """The frames as they are in the editor, before all changes to time."""
+    frames = options["frames"]
+    if frames is None:
+        frames = [[number, index, duration] for number, source in enumerate(sources)
+                  for index, duration in enumerate(source.durations)]
+    result = []
+    for clip, index, duration in frames:
+        if index >= len(sources[clip].durations):
+            raise ProcessingError("The file has changed and has fewer frames now")
+        result.append(Entry(sources[clip].file(index), duration, len(result)))
+    if options["motion"] != "none" and len(result) == 1:  # a still picture that starts to move
+        result = [Entry(result[0].file, options["motion_ms"], index) for index in range(options["motion_frames"])]
+    return result
+
+
+def _factor(entries: list[Entry], options: dict[str, Any]) -> float:
+    if options["total_ms"]:
+        return options["total_ms"] / sum(entry.ms for entry in entries)
+    return 100 / options["speed"]
+
+
+def _ordered(result: list[Entry], options: dict[str, Any]) -> list[Entry]:
+    if options["every"] > 1:  # the remaining frames take over the time of the dropped ones
+        size = options["every"]
+        result = [result[i]._replace(ms=sum(entry.ms for entry in result[i:i + size]))
+                  for i in range(0, len(result), size)]
+    if options["reverse"]:
+        result = result[::-1]
+    if options["boomerang"]:
+        result += result[::-1] if options["boomerang_ends"] else result[-2:0:-1]
+    if len(result) * options["repeat"] > _MAX_OUTPUT:
+        raise ProcessingError(f"The result would have more than {_MAX_OUTPUT} frames")
+    return result * options["repeat"]
+
+
+def timeline(sources: list[Frames], options: dict[str, Any]) -> list[Entry]:
+    """Order and durations of all frames after the changes to time."""
+    result = _ordered(chosen(sources, options), options)
+    factor = _factor(result, options)
+    result = [entry._replace(ms=max(_MIN_MS, entry.ms * factor)) for entry in result]
+    if options["hold"]:
+        result[-1] = result[-1]._replace(ms=result[-1].ms + options["hold"])
+    return result
+
+
+def moments(entries: list[Entry], options: dict[str, Any]) -> list[layers.Moment]:
+    """When every chosen frame is shown. Layers stick to frames, so they also run backwards."""
+    factor = _factor(_ordered(entries, options), options)
+    starts, now = [], 0.0
+    for entry in entries:
+        starts.append(now)
+        now += entry.ms * factor
+    return [layers.Moment(number, len(entries), start, now, tuple(starts)) for number, start in enumerate(starts, 1)]
 
 
 # Rendering ----------------------------------------------------------------
 
 
-class Rendered:
-    """The finished frames as files. They are opened one at a time while a format is written."""
+def open_reels(options: dict[str, Any], opened: ExitStack) -> dict[str, layers.Reel]:
+    """The frames of all files that are used as layers."""
+    result: dict[str, layers.Reel] = {}
+    for layer in options["layers"]:
+        if layer["kind"] == "image" and layer["path"] not in result:
+            frames = opened.enter_context(store.open(Clip(Path(layer["path"]))))
 
-    def __init__(self, files: list[Path], durations: list[float], transparent: bool) -> None:
-        self.files = files
-        self.durations = durations
-        self.transparent = transparent
-
-    def images(self, step: Callable[[float], None] = lambda _: None,
-               first: int = 0) -> Iterator[Image.Image]:
-        mode = "RGBA" if self.transparent else "RGB"
-        for number in range(first, len(self.files)):
-            step(number / len(self.files))
-            with Image.open(self.files[number]) as image:
-                yield image.convert(mode)
+            def picture(index: int, frames: Frames = frames) -> Image.Image:
+                with Image.open(frames.file(index)) as image:
+                    return image.convert("RGBA")
+            result[layer["path"]] = picture, frames.durations
+    return result
 
 
-class _Again:
-    """Can be walked through several times, as some Pillow writers do with `append_images`."""
+class Stage:
+    """Everything that turns one chosen frame into a finished one. Previews use the same way."""
 
-    def __init__(self, start: Callable[[], Iterator[Image.Image]]) -> None:
-        self._start = start
+    def __init__(self, entries: list[Entry], options: dict[str, Any], reels: dict[str, layers.Reel]) -> None:
+        self.options = options
+        self._reels = reels
+        self.moments = moments(entries, options)
+        self._auto: tuple[int, int, int] | None = None
+        first = self._open(entries[0].file)
+        if options["key"] in ("edges", "all") and not options["key_color"]:
+            self._auto = effects.corner_color(first)  # the same for all frames, or the picture would flicker
+        self._canvas = first.size
+        self.size = edits.target_size(self._canvas, options)
+        self._behind = self._sized(first).convert("RGBA") if options["first_behind"] else None
+        self._changing = (layers.changes_with_time(options["layers"]) or effects.moves(options)
+                          or options["motion"] != "none")
 
-    def __iter__(self) -> Iterator[Image.Image]:
-        return self._start()
+    def key(self, entry: Entry) -> tuple[Any, ...]:
+        """Frames with the same key look the same."""
+        return entry.file, entry.index if self._changing else 0
+
+    def _open(self, file: Path) -> Image.Image:
+        with Image.open(file) as image:
+            frame = edits.turn(image.convert("RGBA" if image.mode == "RGBA" else "RGB"), self.options)
+        return effects.tilt(frame, self.options)
+
+    def _sized(self, frame: Image.Image) -> Image.Image:
+        frame = effects.cut_out(frame, self.options, self._auto)
+        if frame.size != self._canvas:
+            frame = _placed(frame, self._canvas, self.options["mixed"], effects.PLACES[self.options["align"]])
+        return effects.resize(frame, self.size, self.options)
+
+    def draw(self, entry: Entry, around: bool = True) -> Image.Image:
+        """A finished frame; without `around` it ends at the picture that carries the layers."""
+        options, moment = self.options, self.moments[entry.index]
+        frame = self._sized(self._open(entry.file))
+        if self._behind and frame.mode == "RGBA":
+            frame = Image.alpha_composite(self._behind, frame)
+        frame = effects.paint(edits.look(frame, options), options, entry.index)
+        frame = motion.apply(frame, options, moment.time / max(1.0, moment.total), entry.index)
+        frame = layers.draw(effects.extend(frame, options), options["layers"], moment, self._reels)
+        return effects.frame(frame, options) if around else frame
+
+    def boxes(self, size: tuple[int, int], index: int) -> list[list[float] | None]:
+        return layers.boxes(size, self.options["layers"], self.moments[index], self._reels)
 
 
-def timeline(sources: list[Frames], options: dict[str, Any]) -> list[tuple[Path, float]]:
-    """Order and durations of all frames after the changes to time."""
-    chosen = options["frames"]
-    if chosen is None:
-        chosen = [[number, index, duration] for number, source in enumerate(sources)
-                  for index, duration in enumerate(source.durations)]
-    result = []
-    for clip, index, duration in chosen:
-        if index >= len(sources[clip].durations):
-            raise ProcessingError("The file has changed and has fewer frames now")
-        result.append((sources[clip].file(index), duration))
-    if options["every"] > 1:  # the remaining frames take over the time of the dropped ones
-        size = options["every"]
-        result = [(result[i][0], sum(entry[1] for entry in result[i:i + size]))
-                  for i in range(0, len(result), size)]
-    if options["reverse"]:
-        result.reverse()
-    if options["boomerang"]:
-        result += result[-2:0:-1]
-    factor = 100 / options["speed"]
-    return [(file, max(_MIN_MS, duration * factor)) for file, duration in result]
-
-
-def _render(sources: list[Frames], options: dict[str, Any], folder: Path,
-            context: Context) -> Rendered:
+def _render(sources: list[Frames], options: dict[str, Any], folder: Path, context: Context,
+            reels: dict[str, layers.Reel]) -> Rendered:
     entries = timeline(sources, options)
+    stage = Stage(chosen(sources, options), options, reels)
+    if stage.size[0] * stage.size[1] * len(entries) > 4_000_000_000:
+        raise ProcessingError("This animation is too large. Make it smaller or use fewer frames")
     folder.mkdir()
-    total = sum(duration for _, duration in entries)
+    total = sum(entry.ms for entry in entries)
     files: list[Path] = []
-    transparent = False
-    canvas: tuple[int, int] | None = None
+    clear: set[Path] = set()  # frames with transparent places
+    box: tuple[int, int, int, int] | None = None  # what is visible in any frame
     # The same frame can be used several times, for example in a boomerang.
-    done: dict[tuple[Path, float], tuple[Path, bool]] = {}
+    done: dict[tuple[Any, ...], Path] = {}
     now = 0.0
-    for number, (source, duration) in enumerate(entries):
-        context.step(0.35 + 0.35 * number / len(entries))
-        light = _fade(now, now + duration, total, options)
-        now += duration
-        if (source, light) not in done:
-            with Image.open(source) as image:
-                frame = edits.turn(image.convert("RGBA" if image.mode == "RGBA" else "RGB"), options)
-            canvas = canvas or frame.size
-            size = edits.target_size(canvas, options)
-            if size[0] * size[1] * len(entries) > 4_000_000_000:
-                raise ProcessingError("This animation is too large. Make it smaller or use fewer "
-                                      "frames")
-            frame = _finish(frame, canvas, size, light, options)
-            clear = frame.mode == "RGBA" and frame.getextrema()[3][0] < 255
-            file = folder / f"{len(done):05}.png"
-            frame.save(file, compress_level=1)
-            done[source, light] = file, clear
-        file, clear = done[source, light]
-        files.append(file)
-        transparent = transparent or clear
-    return Rendered(files, [duration for _, duration in entries], transparent)
+    for number, entry in enumerate(entries):
+        context.step(0.35 + 0.3 * number / len(entries))
+        light = _fade(now, now + entry.ms, total, options)
+        now += entry.ms
+        key = *stage.key(entry), light
+        if key not in done:
+            frame = _lit(stage.draw(entry), light, options)
+            done[key] = folder / f"{len(done):05}.png"
+            frame.save(done[key], compress_level=1)
+            if frame.mode == "RGBA" and frame.getextrema()[3][0] < 255:
+                clear.add(done[key])
+            if options["trim_clear"] and (seen := effects.visible_box(frame)):
+                box = seen if box is None else (min(box[0], seen[0]), min(box[1], seen[1]),
+                                                max(box[2], seen[2]), max(box[3], seen[3]))
+        files.append(done[key])
+    if box and clear:
+        for file in done.values():
+            with Image.open(file) as image:
+                part = image.crop(box)
+            part.save(file, compress_level=1)
+    rendered = Rendered(files, [entry.ms for entry in entries], bool(clear))
+    if options["dedupe"]:
+        rendered = _without_doubles(rendered, options["dedupe_fuzz"] * 2.55)
+    if options["crossfade"] and len(rendered.files) > 1:
+        rendered = _crossfaded(rendered, options, folder, context)
+    return rendered
 
 
-def _finish(frame: Image.Image, canvas: tuple[int, int], size: tuple[int, int], light: float,
-            options: dict[str, Any]) -> Image.Image:
-    if frame.size != canvas:
-        frame = _center(frame, canvas)
-    if size != frame.size:
-        frame = frame.resize(size, Image.Resampling.LANCZOS)
-    frame = edits.look(frame, options)
-    if options["format"] in _OPAQUE or light < 1:
+def _opaque(options: dict[str, Any]) -> bool:
+    return options["format"] in OPAQUE or options["solid"]
+
+
+def _lit(frame: Image.Image, light: float, options: dict[str, Any]) -> Image.Image:
+    if _opaque(options) or light < 1:
         frame = _flatten(frame, options["background"])
     if light < 1:
         frame = Image.blend(Image.new("RGB", frame.size, options["background"]), frame, light)
@@ -250,13 +386,63 @@ def _fade(start: float, end: float, total: float, options: dict[str, Any]) -> fl
     return round(max(0.0, light), 3)
 
 
-def _center(frame: Image.Image, canvas: tuple[int, int]) -> Image.Image:
-    """Fit a frame of another size into the first one, with transparent edges."""
-    factor = min(canvas[0] / frame.width, canvas[1] / frame.height)
+def _without_doubles(rendered: Rendered, tolerance: float) -> Rendered:
+    """A frame that looks like the one before it only makes that one last longer."""
+    files, durations = [], []
+    last: Image.Image | None = None
+    for file, duration, image in zip(rendered.files, rendered.durations, rendered.images()):
+        if last is not None:
+            bands = ImageChops.difference(last, image).getextrema()
+            if max(high for _, high in bands) <= tolerance:
+                durations[-1] += duration
+                continue
+        files.append(file)
+        durations.append(duration)
+        last = image
+    return Rendered(files, durations, rendered.transparent)
+
+
+def _crossfaded(rendered: Rendered, options: dict[str, Any], folder: Path, context: Context) -> Rendered:
+    steps, count = options["crossfade_steps"], len(rendered.files)
+    if count * (steps + 1) > _MAX_OUTPUT:
+        raise ProcessingError(f"With crossfades, the result would have more than {_MAX_OUTPUT} frames")
+    mode = "RGBa" if rendered.transparent else "RGB"  # multiplied, so transparent edges stay clean
+
+    def load(number: int) -> Image.Image:
+        with Image.open(rendered.files[number % count]) as image:
+            return image.convert("RGBA").convert("RGBa") if rendered.transparent else image.convert("RGB")
+
+    files, durations = [], []
+    here = load(0)
+    for number in range(count):
+        context.step(0.65 + 0.05 * number / count)
+        files.append(rendered.files[number])
+        durations.append(rendered.durations[number])
+        if number == count - 1 and not options["crossfade_loop"]:
+            break
+        there = load(number + 1)
+        if rendered.files[number] != rendered.files[(number + 1) % count]:
+            for part in range(1, steps + 1):
+                file = folder / f"mix{number:05}-{part:02}.png"
+                mixed = Image.blend(here, there, part / (steps + 1))
+                (mixed.convert("RGBA") if mode == "RGBa" else mixed).save(file, compress_level=1)
+                files.append(file)
+                durations.append(max(_MIN_MS, options["crossfade"] / steps))
+        here = there
+    return Rendered(files, durations, rendered.transparent)
+
+
+def _placed(frame: Image.Image, canvas: tuple[int, int], mode: str, at: tuple[float, float]) -> Image.Image:
+    """Bring a frame of another size onto the canvas of the first one, with transparent edges."""
+    across, down = canvas[0] / frame.width, canvas[1] / frame.height
+    if mode == "stretch":
+        return frame.resize(canvas, Image.Resampling.LANCZOS)
+    factor = {"fit": min(across, down), "fill": max(across, down), "original": 1.0}[mode]
     size = max(1, round(frame.width * factor)), max(1, round(frame.height * factor))
     result = Image.new("RGBA", canvas)
-    result.paste(frame.convert("RGBA").resize(size, Image.Resampling.LANCZOS),
-                 ((canvas[0] - size[0]) // 2, (canvas[1] - size[1]) // 2))
+    if size != frame.size:
+        frame = frame.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+    result.paste(frame.convert("RGBA"), (round((canvas[0] - size[0]) * at[0]), round((canvas[1] - size[1]) * at[1])))
     return result
 
 
@@ -268,148 +454,17 @@ def _flatten(frame: Image.Image, background: str) -> Image.Image:
     return result
 
 
-# Writing ------------------------------------------------------------------
-
-
-def _rounded(durations: list[float], unit: int, least: int) -> list[int]:
-    """Durations in whole units. Rounding errors are carried over, so the total length stays."""
-    result, exact, used = [], 0.0, 0
-    for duration in durations:
-        exact += duration
-        value = max(least, round((exact - used) / unit) * unit)
-        used += value
-        result.append(value)
-    return result
-
-
-def _palette(rendered: Rendered, colors: int) -> Image.Image:
-    """One palette for all frames. Changing palettes would make every frame a full picture."""
-    count = min(24, len(rendered.files))
-    tiles = []
-    for number in range(count):
-        with Image.open(rendered.files[number * len(rendered.files) // count]) as image:
-            image = image.convert("RGBA")
-            # Colours must stay as they are, so nothing is blended here.
-            image.thumbnail((240, 240), Image.Resampling.NEAREST)
-            tiles.append(image)
-    sheet = Image.new("RGB", (max(t.width for t in tiles), sum(t.height for t in tiles)))
-    top = 0
-    for tile in tiles:
-        solid = tile.getchannel("A").point(lambda value: 255 if value >= 128 else 0)
-        sheet.paste(tile.convert("RGB"), (0, top), solid)
-        top += tile.height
-    # The default method loses the colour of small areas if there are few colours.
-    return sheet.quantize(colors, method=Image.Quantize.MAXCOVERAGE)
-
-
-def _gif_frames(rendered: Rendered, options: dict[str, Any],
-                step: Callable[[float], None]) -> Iterator[Image.Image]:
-    """Frames in palette colours. The index after the last colour is transparent.
-
-    Pixels that changed less than allowed keep the value that is already on the screen. Besides
-    the file size, this stops the dithering pattern from flickering in still areas.
-    """
-    palette = _palette(rendered, options["colors"])
-    clear = options["colors"]
-    table = (palette.getpalette() or [])[:3 * clear]
-    table += [0] * (3 * (clear + 1) - len(table))
-    dither = Image.Dither.FLOYDSTEINBERG if options["dither"] else Image.Dither.NONE
-    tolerance = round(options["lossy"] * 0.5)
-    shown: tuple[Image.Image, Image.Image] | None = None  # original colours, palette colours
-    for image in rendered.images(step):
-        alpha = image.getchannel("A") if image.mode == "RGBA" else None
-        colors = image.convert("RGB")
-        frame = colors.quantize(palette=palette, dither=dither)
-        if shown:
-            parts = ImageChops.difference(colors, shown[0]).split()
-            change = ImageChops.lighter(ImageChops.lighter(parts[0], parts[1]), parts[2])
-            changed = change.point(lambda value: 255 if value > tolerance else 0)
-            colors = Image.composite(colors, shown[0], changed)
-            previous = shown[1].copy()
-            previous.paste(frame, mask=changed)
-            frame = previous
-        shown = colors, frame
-        frame = frame.copy()
-        if alpha:
-            frame.paste(clear, mask=alpha.point(lambda value: 255 if value < 128 else 0))
-        frame.putpalette(table)
-        frame.info = {}
-        yield frame
-
-
-def _gif(rendered: Rendered, options: dict[str, Any], target: Path,
-         step: Callable[[float], None]) -> None:
-    frames = _gif_frames(rendered, options, step)
-    first = next(frames)
-    extra = {"loop": 0} if options["forever"] else {}
-    # `optimize` leaves unchanged pixels out, but loses transparency that is part of the picture.
-    first.save(target, "GIF", save_all=True, append_images=frames, optimize=not rendered.transparent,
-               duration=_rounded(rendered.durations, 10, 20), transparency=options["colors"],
-               disposal=2 if rendered.transparent else 1, **extra)
-
-
-def _pillow(rendered: Rendered, target: Path, fmt: str, step: Callable[[float], None],
-            **extra: Any) -> None:
-    first = next(rendered.images())
-    rest = _Again(lambda: rendered.images(step, first=1))
-    first.save(target, fmt, save_all=True, append_images=rest,
-               duration=_rounded(rendered.durations, 1, 10), **extra)
-
-
-def _webp(rendered: Rendered, options: dict[str, Any], target: Path,
-          step: Callable[[float], None]) -> None:
-    _pillow(rendered, target, "WEBP", step, quality=options["quality"], method=4,
-            lossless=options["quality"] == 100, loop=0 if options["forever"] else 1)
-
-
-def _apng(rendered: Rendered, options: dict[str, Any], target: Path,
-          step: Callable[[float], None]) -> None:
-    _pillow(rendered, target, "PNG", step, loop=0 if options["forever"] else 1)
-
-
-def _avif(rendered: Rendered, options: dict[str, Any], target: Path,
-          step: Callable[[float], None]) -> None:
-    _pillow(rendered, target, "AVIF", step, quality=options["quality"], speed=7)
-
-
-def _video(rendered: Rendered, options: dict[str, Any], target: Path,
-           step: Callable[[float], None]) -> None:
-    durations = _rounded(rendered.durations, 1, 10)
-    lines = ["ffconcat version 1.0"]
-    # Players derive the end from the last picture, so the last frame is repeated for its final
-    # millisecond. Otherwise its duration would be lost.
-    entries = [*zip(rendered.files, [*durations[:-1], durations[-1] - 1]), (rendered.files[-1], 1)]
-    for file, duration in entries:
-        lines += [f"file '{file.name}'", "option framerate 1000", f"duration {duration / 1000:.3f}"]
-    script = rendered.files[0].parent / "list.ffconcat"
-    script.write_text("\n".join(lines), encoding="utf-8")
-    quality = options["quality"]
-    if options["format"] == "mp4":
-        # B-frames would shift the times of frames that are shown for different lengths.
-        codec = ["-c:v", "libx264", "-preset", "medium", "-bf", "0", "-crf",
-                 str(round(40 - 0.26 * quality)), "-pix_fmt", "yuv420p",
-                 "-movflags", "+faststart"]
-    else:
-        codec = ["-c:v", "libvpx-vp9", "-crf", str(round(60 - 0.45 * quality)), "-b:v", "0",
-                 "-row-mt", "1", "-cpu-used", "3",
-                 "-pix_fmt", "yuva420p" if rendered.transparent else "yuv420p"]
-    total = sum(durations) / 1000
-    # These formats need even sides, and the colour matrix every player expects.
-    layout = "format=rgba," if rendered.transparent else ""
-    media.run(["-f", "concat", "-safe", "0", "-i", str(script),
-               "-vf", f"{layout}pad=ceil(iw/2)*2:ceil(ih/2)*2:color=black@0,"
-               "scale=out_color_matrix=bt709:out_range=tv",
-               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-               "-fps_mode", "vfr", *codec, str(target)], total, step)
-
-
-def _zip(rendered: Rendered, options: dict[str, Any], target: Path,
-         step: Callable[[float], None]) -> None:
-    png = options["format"] == "png-zip"
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_STORED) as archive:
-        for number, image in enumerate(rendered.images(step), 1):
-            with archive.open(f"frame_{number:04}.{'png' if png else 'jpg'}", "w") as file:
-                if png:
-                    image.save(file, "PNG")
-                else:
-                    image.save(file, "JPEG", quality=options["quality"], optimize=True)
+def preview(options: dict[str, Any], source: Path, position: int, around: bool
+            ) -> tuple[Image.Image, list[list[float] | None]]:
+    """One frame as it will look, and where its layers are."""
+    with ExitStack() as opened:
+        sources = [opened.enter_context(store.open(to_clip(clip, source))) for clip in options["clips"]]
+        entries = chosen(sources, options)
+        # A still picture that moves has only one frame in the editor. Its beginning looks like no change.
+        single = options["frames"] is not None and len(options["frames"]) < len(entries)
+        entry = entries[len(entries) // 5 if single else min(position, len(entries) - 1)]
+        stage = Stage(entries, options, open_reels(options, opened))
+        frame = stage.draw(entry, around)
+        if _opaque(options):
+            frame = _flatten(frame, options["background"])
+        return frame, stage.boxes(frame.size, entry.index) if not around else []

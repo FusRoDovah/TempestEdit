@@ -10,18 +10,6 @@ import { cropTool, tabs } from '../edits.js';
 import { browseFiles, listen, state } from '../state.js';
 import { clock, parseClock, Timeline } from '../timeline.js';
 
-/** A row to choose one more file, for example a watermark. */
-export function chooser(kind, options, key, changed) {
-  const name = options[key].split(/[\\/]/).pop();
-  return h('div', { class: 'flex items-center gap-gutter-sm' },
-    button('Choose File', async () => {
-      const path = await request('choose_one', kind);
-      if (path) changed(key, path, true);
-    }),
-    h('span', { class: 'caption truncate flex-1', title: options[key] }, name || 'No file chosen'),
-    name && iconButton('close', 'Remove', () => changed(key, '', true)));
-}
-
 export function avPage(tool) {
   let line = null; // the Timeline that is being edited
   let options = tool.fresh();

@@ -3,6 +3,7 @@
 import { call, request, toast } from '../api.js';
 import { button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
 import { colorField, cropTool, defaults, editGroups, slider } from '../edits.js';
+import { effectGroups } from '../effects.js';
 import { browseFiles, browseFolder, listen, removeFiles, state } from '../state.js';
 
 const OPERATION = 'image.convert';
@@ -15,7 +16,7 @@ let options = null; // kept while the program runs, so switching pages loses not
 let selected = null;
 
 export function show(root) {
-  options ??= { ...defaults(), format: state.settings.image_format, quality: state.settings.image_quality,
+  options ??= { ...state.defaults[OPERATION], ...defaults(), format: state.settings.image_format, quality: state.settings.image_quality,
     metadata: state.settings.keep_metadata, palette: false, background: '#ffffff' };
 
   const images = () => state.files.filter((file) => file.operations.includes(OPERATION));
@@ -126,6 +127,7 @@ export function show(root) {
       options.format === 'png' && checkbox('Reduce to 256 colours (much smaller)', options.palette, (value) => set('palette', value)),
       ['jpg', 'bmp'].includes(options.format) && colorField('Colour behind transparent areas', options, 'background', set),
       ...editGroups(options, set, crop),
+      ...effectGroups(options, set, state.defaults[OPERATION]).flat(),
       checkbox('Keep metadata (camera, date, location)', options.metadata, (value) => set('metadata', value)),
       button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true),
     ].filter(Boolean));
@@ -161,7 +163,7 @@ export function show(root) {
   }
 
   const workspace = h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
-    h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0' },
+    h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
       h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
         h('div', { class: 'flex items-center justify-between gap-gutter-md' }, h('div', { class: 'flex gap-gutter-xs' }, before, after), facts),
         h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, crop.layer, note),

@@ -80,6 +80,23 @@ export class Sequence {
     this.items = this.items.map((item) => (picked(item) ? turned.shift() : item));
   }
 
+  /** Put the selection, or everything without one, in a random order. */
+  shuffle() {
+    this.remember();
+    const picked = (item) => this.selected.size < 2 || this.selected.has(item.id);
+    const mixed = this.items.filter(picked);
+    for (let last = mixed.length - 1; last > 0; last -= 1) {
+      const other = Math.floor(Math.random() * (last + 1));
+      [mixed[last], mixed[other]] = [mixed[other], mixed[last]];
+    }
+    this.items = this.items.map((item) => (picked(item) ? mixed.shift() : item));
+  }
+
+  /** Select every nth item from one place to another, counted from 1. */
+  pick(from, to, every = 1) {
+    this.selected = new Set(this.items.filter((_, index) => index >= from - 1 && index < to && (index - from + 1) % every === 0).map((item) => item.id));
+  }
+
   /** Move the selected items in front of the item that is at `position` now. */
   move(position) {
     const wanted = this.targets;

@@ -5,7 +5,7 @@ import { beforeEach, test } from 'node:test';
 const durations = [10, 20, 30, 40, 50];
 globalThis.window = { pywebview: { api: {
   boot() {},
-  open_clip: async () => ({ ok: true, data: { durations, width: 4, height: 3, forever: false } }),
+  open_clip: async () => ({ ok: true, data: { durations, width: 4, height: 3, loops: 1, damaged: false } }),
   frame_pictures: async (clip, first, count) => ({ ok: true, data: durations.slice(first, first + count).map(String) }),
 } } };
 const { Project } = await import('../tempestedit/ui/js/project.js');
@@ -21,7 +21,7 @@ beforeEach(async () => {
 
 test('opens a file', () => {
   assert.equal(order(), '12345');
-  assert.equal(project.forever, false);
+  assert.equal(project.loops, 1);
   assert.deepEqual(project.recipe().frames[1], [0, 1, 20]);
 });
 
@@ -74,4 +74,25 @@ test('inserts another file behind the current frame', async () => {
   assert.equal(order(), '1212345345');
   assert.equal(project.recipe().frames[2][0], 1);
   project.undo(); assert.equal(order(), '12345');
+});
+
+test('pick selects a range and every nth frame in it', () => {
+  project.pick(2, 5, 2);
+  assert.deepEqual(project.frames.map((frame) => project.selected.has(frame.id)), [false, true, false, true, false]);
+});
+
+test('frames in a part of the time', () => {
+  assert.deepEqual(project.between(0, 150), [1, 5]);
+  assert.deepEqual(project.between(10, 60), [2, 3]); // they begin at 0, 10, 30, 60, 100
+  assert.deepEqual(project.between(500, 900), [1, 0]);
+});
+
+test('shuffle keeps all frames and can be undone', () => {
+  project.shuffle();
+  assert.equal([...order()].sort().join(''), '12345');
+  project.undo();
+  assert.equal(order(), '12345');
+  select(0, 1);
+  project.shuffle();
+  assert.equal(order().slice(2), '345');
 });

@@ -9,10 +9,11 @@ const CHUNK = 24;
 export class Project extends Sequence {
   constructor() {
     super(); // items: { id, clip, index, ms }
-    this.clips = []; // { path, name, kind, start, end, fps, pictures }
+    this.clips = []; // { path, name, kind, start, end, fps, grid, join, pictures }
     this.width = 0;
     this.height = 0;
-    this.forever = true;
+    this.loops = 0; // 0 is forever
+    this.damaged = false;
     this.closed = false;
     this.onpictures = () => {};
   }
@@ -27,10 +28,11 @@ export class Project extends Sequence {
     if (!this.frames.length) {
       this.width = opened.width;
       this.height = opened.height;
-      this.forever = opened.forever;
+      this.loops = opened.loops;
     } else {
       this.remember();
     }
+    this.damaged ||= opened.damaged;
     this.clips.push(clip);
     const number = this.clips.length - 1;
     const fresh = opened.durations.map((ms, index) => ({ id: newId(), clip: number, index, ms }));
@@ -39,7 +41,7 @@ export class Project extends Sequence {
   }
 
   source(clip) {
-    return { path: clip.path, start: clip.start, end: clip.end, fps: clip.fps };
+    return { path: clip.path, start: clip.start, end: clip.end, fps: clip.fps, grid: clip.grid ?? null, join: clip.join ?? null };
   }
 
   /** Small pictures arrive in portions, so long animations can be used right away. */
@@ -61,6 +63,16 @@ export class Project extends Sequence {
 
   get length() {
     return this.frames.reduce((sum, frame) => sum + frame.ms, 0);
+  }
+
+  /** The first and last frame (counted from 1) that begin in a part of the time. */
+  between(from, to) {
+    let now = 0;
+    const inside = this.frames.flatMap((frame, index) => {
+      now += frame.ms;
+      return now - frame.ms >= from - 1 && now - frame.ms < to - 1 ? [index + 1] : [];
+    });
+    return inside.length ? [inside[0], inside.at(-1)] : [1, 0];
   }
 
   /** What Python needs to build exactly this animation. */

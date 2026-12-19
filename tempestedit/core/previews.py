@@ -22,8 +22,8 @@ _SIDE = 1100
 _FRAME_SIDE = 480
 _PAGE_SIDE = 360
 _MAX_SHOWN = 30_000_000
-_MIME = {"gif": "image/gif", "webp": "image/webp", "png": "image/png", "avif": "image/avif",
-         "mp4": "video/mp4", "webm": "video/webm"}
+_MIME = {"gif": "image/gif", "jpg": "image/jpeg", "webp": "image/webp", "png": "image/png", "avif": "image/avif",
+         "mp4": "video/mp4", "webm": "video/webm", "mov": "video/mp4"}
 
 
 def _encoded(data: bytes, mime: str) -> str:
@@ -52,7 +52,7 @@ def open_clip(given: dict[str, Any]) -> dict[str, Any]:
     clip = animation.to_clip(animation.clean_clip(given), Path())
     with animation.store.open(clip) as frames:
         return {"durations": frames.durations, "width": frames.size[0], "height": frames.size[1],
-                "forever": frames.forever}
+                "loops": frames.loops, "damaged": frames.damaged}
 
 
 def frame_pictures(given: dict[str, Any], first: int, count: int) -> list[str]:
@@ -66,6 +66,12 @@ def frame_pictures(given: dict[str, Any], first: int, count: int) -> list[str]:
                 image.save(buffer, "WEBP", quality=80, method=0)
             result.append(_encoded(buffer.getvalue(), "image/webp"))
     return result
+
+
+def animation_frame(file: Path, options: dict[str, Any], position: int, around: bool) -> dict[str, Any]:
+    """One frame with all changes, for the editor. Without `around` with the places of the layers."""
+    image, boxes = animation.preview(operations.find(animation.Animation.id).clean(options), file, position, around)
+    return {"url": _data_url(image, _FRAME_SIDE * 2), "width": image.width, "height": image.height, "boxes": boxes}
 
 
 def video_still(file: Path, position: float, temp: Path) -> str:

@@ -110,7 +110,7 @@ listen((what) => {
 });
 
 const boot = await call('boot');
-Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges });
+Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges, defaults: boot.defaults });
 $('version').textContent = `v${boot.version} · local`;
 drawOutput();
 open('home');

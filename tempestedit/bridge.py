@@ -12,13 +12,14 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit import __version__, operations
-from tempestedit.core import media, paths, pdf, previews
+from tempestedit.core import gif_facts, media, paths, pdf, previews
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
+from tempestedit.system import fonts
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ _TYPES = {
     "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif)",),
     "audio": ("Sound and video (*.mp3;*.wav;*.flac;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.aiff;*.mp4;*.mkv;"
               "*.mov;*.webm)", "All files (*.*)"),
+    "font": ("Fonts (*.ttf;*.otf;*.ttc)",),
     "subtitle": ("Subtitles (*.srt;*.ass;*.ssa;*.vtt;*.sub)",),
 }
 
@@ -158,6 +160,18 @@ class Bridge:
     def animation_result(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
         return previews.animation_result(Path(path), options, self._preview_dir)
 
+    @_reply
+    def animation_frame(self, path: str, options: dict[str, Any], position: int, around: bool) -> dict[str, Any]:
+        return previews.animation_frame(Path(path), options, position, around)
+
+    @_reply
+    def gif_facts(self, path: str) -> dict[str, Any]:
+        return gif_facts.read(Path(path))
+
+    @_reply
+    def fonts(self) -> list[str]:
+        return list(fonts.installed())
+
     # Video and audio ----------------------------------------------------
 
     @_reply
@@ -219,6 +233,7 @@ class Bridge:
     @_reply
     def boot(self) -> dict[str, Any]:
         return {"version": __version__, "choices": CHOICES, "ranges": RANGES,
+                "defaults": {key: operations.find(key).clean({}) for key in ("animation", "image.convert")},
                 "settings": asdict(self._settings.get())}
 
     @_reply

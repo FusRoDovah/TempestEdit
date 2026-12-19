@@ -42,7 +42,7 @@ def test_frame_editor(tmp_path, monkeypatch):
     frames[0].save(file, save_all=True, append_images=frames[1:], duration=[100, 200, 300], loop=0)
     clip = {"path": str(file)}
     opened = previews.open_clip(clip)
-    assert opened == {"durations": [100, 200, 300], "width": 900, "height": 300, "forever": True}
+    assert opened == {"durations": [100, 200, 300], "width": 900, "height": 300, "loops": 0, "damaged": False}
     pictures = previews.frame_pictures(clip, 1, 50)
     assert len(pictures) == 2 and pictures[0].startswith("data:image/webp;base64,")
     result = previews.animation_result(file, {"format": "webp", "clips": [clip],

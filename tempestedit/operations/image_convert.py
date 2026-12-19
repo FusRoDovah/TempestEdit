@@ -10,7 +10,7 @@ from PIL import Image, ImageCms, ImageOps
 
 from tempestedit.core.detect import IMAGE, FileInfo
 from tempestedit.core.errors import ProcessingError
-from tempestedit.operations import edits
+from tempestedit.operations import edits, effects
 from tempestedit.operations.base import Context, Operation
 
 Image.MAX_IMAGE_PIXELS = 125_000_000  # Pillow refuses files above twice this size
@@ -67,6 +67,10 @@ def render(image: Image.Image, options: dict[str, Any], context: Context) -> Ima
     info = image.info
     image = edits.turn(image, options)
     image.info = info
+    changed = effects.active(options)
+    if changed:
+        image = effects.cut_out(effects.tilt(to_rgb(image), options), options)
+        image.info = info
     size = edits.target_size(image.size, options)
     limit = _MAX_SIDE.get(target)
     if limit and max(size) > limit:
@@ -74,14 +78,18 @@ def render(image: Image.Image, options: dict[str, Any], context: Context) -> Ima
 
     profile = image.info.get("icc_profile")
     unchanged = (size == image.size and target in ("png", "tiff") and not options["palette"]
-                 and image.mode in _COPYABLE and not edits.needs_color(options))
+                 and image.mode in _COPYABLE and not edits.needs_color(options) and not changed)
     if not unchanged:
         if image.mode not in ("RGB", "RGBA", "P", "PA"):
             profile = None  # it describes the old colour mode
         image = to_rgb(image)
-        if size != image.size:
-            image = image.resize(size, Image.Resampling.LANCZOS)
-        image = edits.look(image, options)
+        image = edits.look(effects.resize(image, size, options), options)
+        if changed:
+            image = effects.frame(effects.extend(effects.paint(image, options), options), options)
+            if options["trim_clear"] and (box := effects.visible_box(image)):
+                image = image.crop(box)
+            if limit and max(image.size) > limit:
+                raise ProcessingError(f"{target.upper()} allows at most {limit} pixels per side")
         context.step(0.5)
         if target in _OPAQUE and image.mode == "RGBA":
             backdrop = Image.new("RGB", image.size, options["background"])
@@ -135,7 +143,7 @@ class ImageConvert(Operation):
         if fmt not in TARGETS:
             raise ProcessingError(f"Images cannot be saved as {fmt}")
         return {
-            **edits.clean(options),
+            **edits.clean(options), **effects.clean(options),
             "format": fmt,
             "quality": edits.number(options, "quality", 1, 100, 85),
             "palette": bool(options.get("palette")) and fmt == "png",
@@ -149,7 +157,7 @@ class ImageConvert(Operation):
             parts.append(f"quality {options['quality']}%")
         if options["palette"]:
             parts.append("256 colours")
-        return " · ".join(parts + edits.summary(options))
+        return " · ".join(parts + edits.summary(options) + effects.summary(options))
 
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
         context.step(0.05)

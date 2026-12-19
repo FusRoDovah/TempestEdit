@@ -187,7 +187,7 @@ def _font(size: int) -> Any:
     return ImageFont.load_default(size)
 
 
-def _wrap(text: str, font: Any, width: float) -> str:
+def wrap(text: str, font: Any, width: float) -> str:
     """Break lines between words, where the text gets wider than allowed."""
     lines = []
     for paragraph in text.splitlines():
@@ -214,7 +214,7 @@ def _write(image: Image.Image, options: dict[str, Any]) -> Image.Image:
     draw = ImageDraw.Draw(image)
     while True:  # text that does not fit in spite of line breaks gets smaller
         font, border = _font(size), max(1, size // 14)
-        text = _wrap(options["text"], font, image.width * 0.92 - 2 * border)
+        text = wrap(options["text"], font, image.width * 0.92 - 2 * border)
         left, top, right, bottom = draw.multiline_textbbox((0, 0), text, font, stroke_width=border,
                                                            align="center")
         if size <= 6 or (right - left <= image.width * 0.96 and bottom - top <= image.height * 0.92):

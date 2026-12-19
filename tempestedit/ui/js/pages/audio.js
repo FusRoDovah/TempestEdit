@@ -1,8 +1,8 @@
 // Audio Tools: options for cutting, converting and improving sound, and its tags.
 
 import { checkbox, h, labelled, select } from '../dom.js';
-import { group, number, slider } from '../edits.js';
-import { avPage, chooser } from './av.js';
+import { chooser, group, number, slider } from '../edits.js';
+import { avPage } from './av.js';
 
 const FORMATS = [['mp3', 'MP3 (plays everywhere)'], ['m4a', 'M4A / AAC'], ['ogg', 'OGG Vorbis'], ['opus', 'Opus (smallest)'], ['flac', 'FLAC (no loss)'],
   ['wav', 'WAV (uncompressed)'], ['alac', 'ALAC / Apple Lossless'], ['aiff', 'AIFF (uncompressed)'], ['aac', 'AAC'], ['wma', 'WMA'], ['copy', 'No conversion (only cut, take out, tags)']];
