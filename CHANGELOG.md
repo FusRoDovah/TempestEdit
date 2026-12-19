@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0
+
+**New: Document Tools**
+
+- Convert between Word, Excel, PowerPoint, OpenDocument, RTF, HTML, Markdown, CSV, text and PDF, also PDF/A
+- PDF to Word: either as flowing text with headings, lists, tables and pictures, or with the look of the original
+- Merge documents into one PDF, Word or Excel file
+- Split texts at their headings, spreadsheets into sheets, presentations into slides
+- Make Word, Excel, PowerPoint and OpenDocument files smaller
+- See, change or remove title, author and other metadata, also of PDF files
+- Open documents that are protected with a password
+- Preview of the original and of the result
+
+**Good to know**
+
+- Office documents need LibreOffice. If it is not installed, it is downloaded once when it is needed for the first
+  time (376 MB, 0.8 GB on the disk) and can be removed in the settings. Markdown, HTML, text and CSV work without it.
+- Line and page breaks can move when documents are converted. Scanned PDF files contain no text that could be converted.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.5.0
 
 First release as a ready-to-run program: unpack the ZIP file and start `TempestEdit.exe`.

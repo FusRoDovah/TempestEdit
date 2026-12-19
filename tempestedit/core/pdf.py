@@ -9,9 +9,10 @@ import io
 import os
 import re
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 import pikepdf
 import pypdfium2 as pdfium
@@ -190,6 +191,20 @@ class Pages:
                     return bitmap.to_pil().convert("RGB")
                 finally:
                     bitmap.close()
+            finally:
+                page.close()
+
+    @contextmanager
+    def raw_page(self, index: int) -> Iterator[tuple[Any, Any, Any]]:
+        """The document, the page and its text for direct calls of PDFium."""
+        with _pdfium_lock:
+            page = self._page(index)
+            try:
+                content = page.get_textpage()
+                try:
+                    yield self._doc.raw, page.raw, content.raw
+                finally:
+                    content.close()
             finally:
                 page.close()
 

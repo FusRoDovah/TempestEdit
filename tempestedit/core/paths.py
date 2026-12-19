@@ -22,8 +22,13 @@ def config_dir() -> Path:
     return _root("APPDATA")
 
 
+def local_dir() -> Path:
+    """For things that belong to this computer."""
+    return _root("LOCALAPPDATA")
+
+
 def temp_dir() -> Path:
-    return _root("LOCALAPPDATA") / "temp"
+    return local_dir() / "temp"
 
 
 def resource(*parts: str) -> Path:

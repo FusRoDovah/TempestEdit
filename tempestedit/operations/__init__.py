@@ -6,6 +6,8 @@ from tempestedit.core.errors import ProcessingError
 from tempestedit.operations.animation import Animation
 from tempestedit.operations.audio import AudioConvert
 from tempestedit.operations.base import Context, Operation
+from tempestedit.operations.document import (DocumentCompress, DocumentConvert, DocumentMerge,
+                                              DocumentMetadata, DocumentSplit)
 from tempestedit.operations.image_convert import ImageConvert
 from tempestedit.operations.pdf_compress import PdfCompress
 from tempestedit.operations.pdf_export import PdfExport
@@ -16,7 +18,8 @@ from tempestedit.operations.video import VideoConvert
 
 OPERATIONS: dict[str, Operation] = {op.id: op for op in (
     ImageConvert(), Animation(), PdfBuild(), PdfSplit(), PdfCompress(), PdfProtect(),
-    PdfExport(), VideoConvert(), AudioConvert(), SubtitleConvert())}
+    PdfExport(), VideoConvert(), AudioConvert(), SubtitleConvert(), DocumentConvert(), DocumentMerge(), DocumentSplit(),
+    DocumentCompress(), DocumentMetadata())}
 
 
 def find(operation_id: str) -> Operation:

@@ -34,7 +34,7 @@ export const SECTIONS = [
     ['Compress PDF', 'Image resolution, quality, metadata', 'compress', 'compress'],
     ['Protect & Unlock PDF', 'Passwords and permissions, AES-256', 'lock', 'protect'],
     ['Export PDF', 'Pages as PNG, JPG, TIFF or text', 'image', 'convert'],
-  ], planned: ['Edit PDF', 'PDF to Word', 'OCR for PDF'] },
+  ], planned: ['Edit PDF', 'OCR for PDF'] },
   { id: 'video', title: 'Video Tools', icon: 'movie', tools: [
     ['Cut & Join Video', 'Trim, split, reorder and merge', 'content_cut'],
     ['Convert Video', 'MP4, MKV, WebM, MOV, AVI and more', 'transform'],
@@ -49,8 +49,16 @@ export const SECTIONS = [
     ['Improve Audio', 'Loudness, noise, bass, pauses', 'graphic_eq'],
     ['Audio Tags', 'Title, artist, album, cover', 'sell'],
   ] },
-  { id: 'document', title: 'Document Tools', icon: 'description', planned: [
-    'Document to PDF', 'Convert documents', 'Extract text'] },
+  { id: 'document', title: 'Document Tools', icon: 'description', tools: [
+    ['Document to PDF', 'Word, Excel, PowerPoint, HTML, Markdown, CSV', 'picture_as_pdf', 'convert'],
+    ['Convert Document', 'DOCX, ODT, RTF, XLSX, CSV, PPTX, MD and more', 'transform', 'convert'],
+    ['PDF to Word', 'Easy to edit, or with the same look', 'description', 'convert'],
+    ['Extract Text', 'From any document as TXT or Markdown', 'text_fields', 'convert'],
+    ['Merge Documents', 'Into one PDF, Word or Excel file', 'note_add', 'merge'],
+    ['Split Document', 'At headings, by sheets or slides', 'content_cut', 'split'],
+    ['Compress Document', 'Smaller images in Word, Excel, PowerPoint', 'compress', 'compress'],
+    ['Document Metadata', 'See, change or remove author and title', 'info', 'metadata'],
+  ] },
   { id: 'ebook', title: 'Ebook Tools', icon: 'menu_book', planned: [
     'Convert ebooks', 'Ebook metadata and covers', 'Validate EPUB'] },
   { id: 'archive', title: 'Archive Tools', icon: 'folder_zip', planned: [

@@ -10,6 +10,7 @@ from logging.handlers import RotatingFileHandler
 
 from tempestedit import APP_NAME
 from tempestedit.core import media, paths
+from tempestedit.system import office
 
 log = logging.getLogger("tempestedit")
 
@@ -61,5 +62,6 @@ def main() -> None:
     webview.start(icon=str(paths.resource("ui", "icon.ico")), private_mode=True)
     engine.shutdown()
     media.stop_all()
+    office.stop_all()
     paths.clear_folder(paths.temp_dir())
     log.info("Closed")

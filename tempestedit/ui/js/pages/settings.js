@@ -16,6 +16,23 @@ function number(text, key) {
   return labelled(`${text} (${min}–${max})`, field);
 }
 
+/** The downloaded LibreOffice, if there is one. */
+function officeCard() {
+  const text = hint('…');
+  const action = h('div');
+  async function look() {
+    const office = await request('office_status');
+    if (!office) return;
+    text.textContent = office.running ? `LibreOffice is being prepared: ${Math.round(office.progress * 100)}%`
+      : !office.ready ? `Not there. It is downloaded when an Office document is converted for the first time (${size(office.download)}).`
+        : office.own ? `LibreOffice ${office.version}, downloaded by TempestEdit. Uses about ${size(office.disk)}.`
+          : 'The LibreOffice installed on this computer is used.';
+    action.replaceChildren(...(office.own ? [button('Remove', async () => { if (await request('office_remove') !== undefined) toast('LibreOffice removed'); look(); })] : []));
+  }
+  look();
+  return card('Office Documents', text, action);
+}
+
 export function show(root) {
   const folder = h('input', { type: 'text', class: 'field', value: state.settings.output_dir,
     onchange: async () => { await setting('output_dir', folder.value); folder.value = state.settings.output_dir; } });
@@ -50,6 +67,7 @@ export function show(root) {
       card('Performance', number('FILES AT THE SAME TIME', 'parallel'),
         hint('More is faster, but needs more memory with large files.')),
       card('Storage', number('HISTORY ENTRIES TO KEEP', 'history_limit'),
-        h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary)))));
+        h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary))),
+      officeCard()));
   measure();
 }

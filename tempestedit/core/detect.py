@@ -17,7 +17,9 @@ SUBTITLE = "subtitle"
 # Different spellings of the same format.
 ALIASES = {"jpeg": "jpg", "jpe": "jpg", "jfif": "jpg", "tif": "tiff", "heif": "heic",
            "htm": "html", "markdown": "md", "mpg": "mpeg", "m2ts": "ts", "aif": "aiff",
-           "oga": "ogg", "tgz": "gz", "tbz2": "bz2", "txz": "xz", "azw": "azw3"}
+           "oga": "ogg", "tgz": "gz", "tbz2": "bz2", "txz": "xz", "azw": "azw3",
+           "tsv": "csv", "docm": "docx", "xlsm": "xlsx", "pptm": "pptx", "dot": "doc", "xlt": "xls",
+           "pot": "ppt", "pps": "ppt", "text": "txt", "xhtml": "html"}
 
 _RAW = {"dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "pef", "srw"}
 _TEXT = {"txt": DOCUMENT, "md": DOCUMENT, "html": DOCUMENT, "csv": DOCUMENT, "fb2": EBOOK,
@@ -116,7 +118,9 @@ def _identify(path: Path) -> tuple[str, str]:
     if head[:4] == b"\x30\x26\xb2\x75":
         return ("wma", AUDIO) if named == "wma" else ("wmv", VIDEO)
     if head[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
-        return (named, DOCUMENT) if named in ("doc", "xls", "ppt") else ("ole", UNKNOWN)
+        # New Office files with a password are packed into this old container.
+        return (named, DOCUMENT) if named in ("doc", "xls", "ppt", "docx", "xlsx", "pptx") \
+            else ("ole", UNKNOWN)
     if named in _RAW:
         return named, IMAGE  # most RAW formats look like TIFF from the outside
     if head[:2] == b"BM" and head[6:10] == bytes(4):

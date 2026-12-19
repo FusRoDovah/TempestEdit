@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit import __version__, operations
-from tempestedit.core import gif_facts, media, paths, pdf, previews
+from tempestedit.core import documents, gif_facts, media, paths, pdf, previews
 from tempestedit.core.detect import detect
-from tempestedit.core.errors import ProcessingError, describe
+from tempestedit.core.errors import Cancelled, ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import fonts
+from tempestedit.system import fonts, office
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +39,8 @@ def _reply(method: Callable[..., Any]) -> Callable[..., dict[str, Any]]:
     def wrapper(*args: Any) -> dict[str, Any]:
         try:
             return {"ok": True, "data": method(*args)}
+        except Cancelled:  # a preview nobody waits for any more
+            return {"ok": False, "error": "Cancelled"}
         except Exception as exc:
             log.info("%s failed", method.__name__, exc_info=True)
             return {"ok": False, "error": describe(exc)}
@@ -84,6 +86,7 @@ class Bridge:
         self._history = history
         self._preview_dir = preview_dir
         self._compressed = previews.Compressed(preview_dir)
+        self._documents = previews.Documents(preview_dir)
         self._player = Player(preview_dir)
         self._window: Any = None
         self._events: list[dict[str, Any]] = []
@@ -228,12 +231,46 @@ class Bridge:
     def pdf_compressed(self, path: str, options: dict[str, Any], index: int) -> dict[str, Any]:
         return self._compressed.page(Path(path), options, index)
 
+    # Documents ----------------------------------------------------------
+
+    @_reply
+    def document_view(self, path: str, options: dict[str, Any], side: str, index: int) -> dict[str, Any]:
+        return self._documents.view(Path(path), options, side, index)
+
+    @_reply
+    def document_stop(self) -> None:
+        self._documents.stop()
+
+    @_reply
+    def document_facts(self, path: str) -> dict[str, Any]:
+        return previews.document_facts(Path(path))
+
+    @_reply
+    def office_status(self) -> dict[str, Any]:
+        return office.installer.status()
+
+    @_reply
+    def office_install(self) -> None:
+        office.installer.start()
+
+    @_reply
+    def office_cancel(self) -> None:
+        office.installer.cancel()
+
+    @_reply
+    def office_remove(self) -> None:
+        if self._engine.busy:
+            raise ProcessingError("Wait until all jobs are finished")
+        office.remove()
+
     # Jobs ---------------------------------------------------------------
 
     @_reply
     def boot(self) -> dict[str, Any]:
         return {"version": __version__, "choices": CHOICES, "ranges": RANGES,
                 "defaults": {key: operations.find(key).clean({}) for key in ("animation", "image.convert")},
+                "targets": {fmt: documents.targets(fmt) for fmt in (
+                    *documents.WRITER, *documents.PLAIN, *documents.SHEETS, *documents.SLIDES, "pdf")},
                 "settings": asdict(self._settings.get())}
 
     @_reply

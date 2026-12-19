@@ -33,6 +33,7 @@ function fileList(open) {
         count('audio') > 0 && button(`Open Audio Tools (${count('audio')})`, () => open('audio'), true),
         count('video') > 0 && button(`Open Video Tools (${count('video')})`, () => open('video'), true),
         pdfs > 0 && button(`Open PDF Tools (${pdfs})`, () => open('pdf'), true),
+        count('document') > 0 && button(`Open Document Tools (${count('document')})`, () => open('document'), true),
         images > 0 && button(`Edit ${plural(images, 'image')}`, () => open('image'), true))),
     h('div', { class: 'max-h-72 overflow-y-auto flex flex-col gap-gutter-xs pr-gutter-xs' },
       state.files.slice(0, SHOWN).map((file) => h('div', { class: 'flex items-center gap-gutter-md px-gutter-sm py-gutter-xs rounded-lg bg-dark-surface-container-low' },

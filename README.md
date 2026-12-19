@@ -3,8 +3,8 @@
 Windows app to edit, convert and compress files. Everything runs on your own computer; no file is
 uploaded.
 
-**Status:** early development. Images, animations, PDF files, video and audio work. Documents,
-ebooks and archives are planned and marked as *soon* in the app.
+**Status:** early development. Images, animations, PDF files, documents, video and audio
+work. Ebooks and archives are planned and marked as *soon* in the app.
 
 ## What works
 
@@ -25,6 +25,9 @@ ebooks and archives are planned and marked as *soon* in the app.
   and pauses, edit tags and covers, take the sound out of videos
 - Cut and repack without conversion, so without any loss
 - Convert and shift subtitle files, or take them out of videos
+- Convert documents between Word, Excel, PowerPoint, OpenDocument, RTF, HTML, Markdown, CSV, text and PDF, see
+  [Documents](#documents)
+- Merge, split and shrink documents, and see, change or remove their metadata
 - Preview with the exact size and quality of the result before saving
 - Many files at once, with progress, cancel and retry
 - Searchable history; every entry can be repeated
@@ -48,6 +51,24 @@ WhatsApp stickers, doorbell GIFs, sprite sheets, single frames as ZIP, and C arr
 | Optimize | Colours, 13 dithering methods, lossy compression, fewer frames, join equal frames |
 | Inspect | Structure of a GIF file frame by frame; save what is left of damaged files |
 
+## Documents
+
+| From | To |
+| --- | --- |
+| DOCX, DOC, ODT, RTF, HTML, MD, TXT | PDF, PDF/A, each other, pages as PNG or JPG |
+| XLSX, XLS, ODS, CSV | PDF, each other, HTML, Markdown, TXT |
+| PPTX, PPT, ODP | PDF, each other, TXT, slides as PNG or JPG |
+| PDF | DOCX, ODT and RTF (easy to edit, or with the same look), PPTX, ODP, HTML, Markdown, TXT |
+
+Markdown, HTML, text, CSV and simple Excel tables need no other program; web pages become PDF files with
+Microsoft Edge, without access to the internet unless you allow it. Everything else is done by
+[LibreOffice](https://www.libreoffice.org/). If it is not installed, TempestEdit downloads it once when it is
+needed for the first time (376 MB, 0.8 GB on the disk) into its own folder, without administrator rights. It can
+be removed in the settings. Macros in documents are never run.
+
+Converting between different programs can move line and page breaks. The preview shows the result before you
+save it. Text in scanned PDF files is not recognised yet.
+
 ## Start
 
 **Without Python:** download the ZIP file from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest),
@@ -61,13 +82,14 @@ already.
 and Python 3.11 or newer.
 
 Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
-`%LOCALAPPDATA%\TempestEdit`.
+`%LOCALAPPDATA%\TempestEdit`, where the downloaded LibreOffice is as well.
 
 ## Structure
 
 | Folder | Content |
 | --- | --- |
-| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, history, settings |
+| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, documents, history, settings |
+| `tempestedit/system` | Windows, LibreOffice, Edge, fonts |
 | `tempestedit/operations` | One module per operation, all with the same interface |
 | `tempestedit/ui` | The interface, plain HTML and JavaScript modules |
 | `tempestedit/bridge.py` | The functions the interface can call |
@@ -86,7 +108,7 @@ node --test "tests/*.mjs"
 cd tools\ui && npm install && npm run build
 ```
 
-`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.5.0` tests,
+`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.6.0` tests,
 builds and publishes it on GitHub, with the notes from `CHANGELOG.md`.
 
 ## Keys in the timelines and for PDF pages
@@ -108,4 +130,4 @@ Bundled fonts keep their own licenses: Space Grotesk and Space Mono (SIL Open Fo
 (Ubuntu Font Licence), Material Symbols (Apache License 2.0). PDF files are
 handled by [pikepdf](https://github.com/pikepdf/pikepdf) with qpdf (MPL 2.0, Apache License 2.0) and
 [PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). FFmpeg is downloaded separately and is
-licensed under the GPL 3.0.
+licensed under the GPL 3.0. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0).
