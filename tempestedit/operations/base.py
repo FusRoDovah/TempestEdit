@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit.core.detect import FileInfo
-from tempestedit.core.errors import Cancelled
+from tempestedit.core.errors import Cancelled, ProcessingError
 
 
 class Context:
@@ -36,6 +36,11 @@ class Operation(ABC):
     @abstractmethod
     def accepts(self, info: FileInfo) -> bool:
         """Whether this kind of file can be processed at all."""
+
+    def check(self, info: FileInfo) -> None:
+        if not self.accepts(info):
+            raise ProcessingError("Animated files belong in GIF & Animation" if info.animated
+                                  else f"{info.format.upper()} files are not supported here")
 
     @abstractmethod
     def clean(self, options: dict[str, Any]) -> dict[str, Any]:

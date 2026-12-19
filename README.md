@@ -3,14 +3,18 @@
 Windows app to edit, convert and compress files. Everything runs on your own computer; no file is
 uploaded.
 
-**Status:** early development. The foundation and the first image tools work. Animations, PDF,
-video, audio, documents, ebooks and archives are planned and marked as *soon* in the app.
+**Status:** early development. Images and animations work. PDF, video, audio, documents, ebooks
+and archives are planned and marked as *soon* in the app.
 
 ## What works
 
 - Add files or whole folders; the type is recognised by content, not by file name
-- Resize, convert and compress images: PNG, JPG, WebP, AVIF, TIFF and BMP (also reads ICO and
+- Crop, rotate, resize, colour, label, convert and compress images: PNG, JPG, WebP, AVIF, TIFF and BMP (also reads ICO and
   still GIF)
+- Create and edit animations frame by frame: order, durations, crop, text, colours, speed, fades
+- Read GIF, WebP, APNG, AVIF and parts of videos; save as GIF, WebP, APNG, AVIF, MP4, WebM or as
+  single frames in a ZIP file
+- Make GIFs smaller with fewer colours, fewer frames and lossy compression
 - Preview with the exact size and quality of the result before saving
 - Many files at once, with progress, cancel and retry
 - Searchable history; every entry can be repeated
@@ -19,7 +23,8 @@ Original files are never changed and existing files are never overwritten.
 
 ## Start
 
-Double-click `TempestEdit.bat`. The first start installs the dependencies. Required: Windows 10/11
+Double-click `TempestEdit.bat`. The first start installs the dependencies and downloads
+[FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (about 90 MB) into `bin`. Required: Windows 10/11
 and Python 3.11 or newer.
 
 Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
@@ -29,7 +34,7 @@ Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
 
 | Folder | Content |
 | --- | --- |
-| `tempestedit/core` | File detection, job engine, history, settings, previews |
+| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, history, settings |
 | `tempestedit/operations` | One module per operation, all with the same interface |
 | `tempestedit/ui` | The interface, plain HTML and JavaScript modules |
 | `tempestedit/bridge.py` | The functions the interface can call |
@@ -44,8 +49,19 @@ themselves.
 ```
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest
+node --test tests/
 cd tools\ui && npm install && npm run build
 ```
 
 Bundled fonts: Space Grotesk and Space Mono (SIL Open Font License), Ubuntu (Ubuntu Font Licence),
 Material Symbols (Apache License 2.0).
+
+## Timeline keys
+
+| Key | |
+| --- | --- |
+| Space | Play or pause |
+| ← → | Previous or next frame |
+| Click, Shift, Ctrl | Select one, a range, or several frames |
+| Delete | Delete the selected frames |
+| Ctrl + D / Z / A | Duplicate, undo, select all |

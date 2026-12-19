@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from tempestedit.core.errors import ProcessingError
+from tempestedit.operations.animation import Animation
 from tempestedit.operations.base import Context, Operation
 from tempestedit.operations.image_convert import ImageConvert
 
-OPERATIONS: dict[str, Operation] = {op.id: op for op in (ImageConvert(),)}
+OPERATIONS: dict[str, Operation] = {op.id: op for op in (ImageConvert(), Animation())}
 
 
 def find(operation_id: str) -> Operation:

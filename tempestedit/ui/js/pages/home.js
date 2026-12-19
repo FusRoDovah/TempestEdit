@@ -20,13 +20,15 @@ function dropzone() {
 
 function fileList(open) {
   if (!state.files.length) return [];
-  const usable = state.files.filter((file) => file.operations.length).length;
+  const images = state.files.filter((file) => file.operations.includes('image.convert')).length;
+  const moving = state.files.filter((file) => file.animated || file.kind === 'video').length;
   return [h('section', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' },
     h('div', { class: 'flex items-center justify-between gap-gutter-md' },
       h('h2', { class: 'font-headline text-headline-md' }, plural(state.files.length, 'file')),
       h('div', { class: 'flex gap-gutter-sm' },
         button('Clear', () => removeFiles(state.files.map((file) => file.path))),
-        usable > 0 && button(`Edit ${plural(usable, 'image')}`, () => open('image'), true))),
+        moving > 0 && button(`Open GIF & Animation (${moving})`, () => open('gif'), true),
+        images > 0 && button(`Edit ${plural(images, 'image')}`, () => open('image'), true))),
     h('div', { class: 'max-h-72 overflow-y-auto flex flex-col gap-gutter-xs pr-gutter-xs' },
       state.files.slice(0, SHOWN).map((file) => h('div', { class: 'flex items-center gap-gutter-md px-gutter-sm py-gutter-xs rounded-lg bg-dark-surface-container-low' },
         icon(KINDS[file.kind], `text-headline-md ${file.operations.length ? 'status-accent-text' : 'text-dark-outline'}`),

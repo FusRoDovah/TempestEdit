@@ -137,8 +137,7 @@ class JobEngine:
             context.step(0)
             info = detect(item.source)
             in_format, item.before = info.format, info.size
-            if not operation.accepts(info):
-                raise ProcessingError(f"{info.format.upper()} files are not supported here")
+            operation.check(info)
             work.mkdir(parents=True)
             result = operation.run(info, job.options, work, context)
             context.step(1)

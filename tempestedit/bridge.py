@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit import __version__, operations
-from tempestedit.core import paths, previews
+from tempestedit.core import media, paths, previews
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import ProcessingError, describe
 from tempestedit.core.history import History
@@ -57,6 +57,7 @@ def inspect(given: list[str]) -> dict[str, Any]:
             continue
         found.append({"path": str(file), "name": file.name, "format": info.format,
                       "kind": info.kind, "size": info.size, "mislabeled": info.mislabeled,
+                      "animated": info.animated,
                       "operations": [op.id for op in operations.OPERATIONS.values()
                                      if op.accepts(info)]})
     if len(files) > MAX_IMPORT:
@@ -128,6 +129,26 @@ class Bridge:
     def trial(self, operation: str, path: str, options: dict[str, Any]) -> dict[str, Any]:
         return previews.trial(operation, Path(path), options, self._preview_dir)
 
+    @_reply
+    def open_clip(self, clip: dict[str, Any]) -> dict[str, Any]:
+        return previews.open_clip(clip)
+
+    @_reply
+    def frame_pictures(self, clip: dict[str, Any], first: int, count: int) -> list[str]:
+        return previews.frame_pictures(clip, first, count)
+
+    @_reply
+    def video_info(self, path: str) -> dict[str, Any]:
+        return asdict(media.probe(Path(path)))
+
+    @_reply
+    def video_still(self, path: str, position: float) -> str:
+        return previews.video_still(Path(path), position, self._preview_dir)
+
+    @_reply
+    def animation_result(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
+        return previews.animation_result(Path(path), options, self._preview_dir)
+
     # Jobs ---------------------------------------------------------------
 
     @_reply
@@ -173,7 +194,10 @@ class Bridge:
         for entry in entries:
             operation = operations.OPERATIONS.get(entry["operation"])
             entry["title"] = operation.title if operation else entry["operation"]
-            entry["summary"] = operation.summary(entry["options"]) if operation else ""
+            # Entries of older versions lack options that were added later.
+            entry["summary"] = operation.summary(operation.clean(entry["options"])) \
+                if operation else ""
+            del entry["options"]
         return entries
 
     def _entry(self, entry: int) -> dict[str, Any]:

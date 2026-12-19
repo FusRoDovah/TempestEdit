@@ -4,6 +4,7 @@
 
 html { color-scheme: dark; }
 body { user-select: none; }
+#main { scrollbar-gutter: stable; }
 [hidden] { display: none !important; }
 button:disabled { opacity: 0.45; cursor: default; }
 :focus-visible { outline: 2px solid #00E5FF; outline-offset: 2px; }
@@ -42,6 +43,13 @@ button:disabled { opacity: 0.45; cursor: default; }
   .tab[aria-pressed="true"] { @apply bg-dark-primary-container border-transparent text-dark-on-primary-container font-bold; }
   .check { @apply rounded border-dark-outline-variant bg-dark-surface-container text-status-downloading focus:ring-0 focus:ring-offset-0; }
 }
+
+/* Cards in the timeline. Cards outside the visible part cost nothing. */
+.frame { @apply shrink-0 p-gutter-xs rounded-lg bg-dark-surface-container-low border-2 border-transparent flex flex-col gap-0.5 cursor-pointer; content-visibility: auto; contain-intrinsic-size: 92px 92px; }
+.frame[aria-selected="true"] { @apply bg-dark-secondary-container; }
+.frame[data-current] { @apply border-status-downloading; }
+.frame[data-drop="before"] { box-shadow: -4px 0 0 -1px #C084FC; }
+.frame[data-drop="after"] { box-shadow: 4px 0 0 -1px #C084FC; }
 
 /* Transparent areas of pictures */
 .checkered {

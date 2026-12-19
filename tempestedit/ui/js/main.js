@@ -5,13 +5,14 @@ import { SECTIONS } from './catalog.js';
 import { h, icon } from './dom.js';
 import * as batch from './pages/batch.js';
 import * as historyPage from './pages/history.js';
+import * as gif from './pages/gif.js';
 import * as home from './pages/home.js';
 import * as image from './pages/image.js';
 import * as planned from './pages/planned.js';
 import * as settings from './pages/settings.js';
 import { addFiles, changed, listen, state } from './state.js';
 
-const PAGES = { home, image, batch, history: historyPage, settings };
+const PAGES = { home, image, gif, batch, history: historyPage, settings };
 const $ = (id) => document.getElementById(id);
 let current = null;
 let leave = () => {};
@@ -81,7 +82,7 @@ async function poll() {
       if (event.kind === 'files') {
         addFiles(event);
         // Files dropped on a page that has no use for them are sorted on the start page.
-        if (!['home', 'image'].includes(current)) open('home');
+        if (!['home', 'image', 'gif'].includes(current)) open('home');
       } else toast(event.text, event.kind === 'error');
     }
   } finally {

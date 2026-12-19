@@ -3,14 +3,20 @@
 
 export const SECTIONS = [
   { id: 'home', title: 'Home', icon: 'apps' },
-  { id: 'image', title: 'Image Tools', icon: 'image', kind: 'image', tools: [
+  { id: 'image', title: 'Image Tools', icon: 'image', tools: [
     ['Resize Image', 'Exact pixels, percent or maximum size', 'photo_size_select_large'],
     ['Convert Image', 'PNG, JPG, WebP, AVIF, TIFF, BMP', 'transform'],
+    ['Crop & Rotate Image', 'Free or fixed shape, flip and turn', 'crop'],
     ['Compress Image', 'Quality, colours and metadata', 'compress'],
   ] },
-  { id: 'gif', title: 'GIF & Animation', icon: 'gif_box', planned: [
-    'GIF maker', 'Frame editor', 'GIF optimizer', 'Video to GIF', 'Frame extraction',
-    'Animated WebP and APNG'] },
+  { id: 'gif', title: 'GIF & Animation', icon: 'gif_box', tools: [
+    ['GIF Maker', 'From images, videos or other animations', 'animated_images'],
+    ['GIF Editor', 'Order, duration and look of every frame', 'gif_box'],
+    ['GIF Optimizer', 'Colours, lossy compression, fewer frames', 'compress'],
+    ['Video to GIF', 'Choose a part, size and frame rate', 'movie'],
+    ['Convert Animation', 'GIF, WebP, APNG, AVIF, MP4, WebM', 'transform'],
+    ['Extract Frames', 'All or selected frames as PNG or JPG', 'folder_zip'],
+  ] },
   { id: 'pdf', title: 'PDF Tools', icon: 'picture_as_pdf', planned: [
     'Merge PDF', 'Split PDF', 'Organize pages', 'Compress PDF', 'Protect and unlock PDF',
     'Edit PDF', 'PDF conversion', 'OCR'] },

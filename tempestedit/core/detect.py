@@ -8,6 +8,7 @@ from __future__ import annotations
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 IMAGE, VIDEO, AUDIO, PDF = "image", "video", "audio", "pdf"
 DOCUMENT, EBOOK, ARCHIVE, UNKNOWN = "document", "ebook", "archive", "unknown"
@@ -53,6 +54,7 @@ class FileInfo:
     format: str
     kind: str
     size: int
+    animated: bool = False
 
     @property
     def mislabeled(self) -> bool:
@@ -139,6 +141,64 @@ def _identify(path: Path) -> tuple[str, str]:
     return named or "unknown", UNKNOWN
 
 
+def _gif_frames(file: BinaryIO) -> bool:
+    """Walk over the blocks of a GIF until the second picture."""
+    def skip_blocks() -> None:
+        while length := file.read(1):
+            if length == b"\0":
+                return
+            file.seek(length[0], 1)
+
+    def skip_palette(flags: int) -> None:
+        if flags & 0x80:
+            file.seek(3 << ((flags & 7) + 1), 1)
+
+    header = file.read(13)
+    skip_palette(header[10])
+    pictures = 0
+    while marker := file.read(1):
+        if marker == b"!":
+            file.seek(1, 1)
+            skip_blocks()
+        elif marker == b",":
+            pictures += 1
+            if pictures == 2:
+                return True
+            skip_palette(file.read(9)[8])
+            file.seek(1, 1)
+            skip_blocks()
+        else:
+            break
+    return False
+
+
+def _png_frames(file: BinaryIO) -> bool:
+    """An animated PNG announces its frames before the picture data."""
+    file.seek(8)
+    while len(head := file.read(8)) == 8:
+        if head[4:] in (b"acTL", b"IDAT"):
+            return head[4:] == b"acTL"
+        file.seek(int.from_bytes(head[:4], "big") + 4, 1)
+    return False
+
+
+def _is_animated(path: Path, fmt: str) -> bool:
+    if fmt not in ("gif", "png", "webp", "avif"):
+        return False
+    with path.open("rb") as file:
+        try:
+            if fmt == "gif":
+                return _gif_frames(file)
+            if fmt == "png":
+                return _png_frames(file)
+            head = file.read(32)
+        except IndexError:  # cut off in the middle of a header
+            return False
+    if fmt == "webp":
+        return head[12:16] == b"VP8X" and len(head) > 20 and bool(head[20] & 2)
+    return head[8:12] == b"avis"
+
+
 def detect(path: Path) -> FileInfo:
     fmt, kind = _identify(path)
-    return FileInfo(path, fmt, kind, path.stat().st_size)
+    return FileInfo(path, fmt, kind, path.stat().st_size, _is_animated(path, fmt))
