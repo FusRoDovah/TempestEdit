@@ -146,11 +146,14 @@ class Installer:
             self._asked = False
             self.phase = ""
 
-    def _install(self) -> None:
-        self.home().mkdir(parents=True, exist_ok=True)
+    def _space(self) -> None:
         if shutil.disk_usage(self.home()).free < self.source.download + self.source.unpacked + 200_000_000:
             raise ProcessingError(f"{self.source.name} needs {(self.source.download + self.source.unpacked) / 1e9 + 0.2:.1f} GB of "
                                   f"free space while it is prepared, and {self.source.disk / 1e9:.1f} GB later")
+
+    def _install(self) -> None:
+        self.home().mkdir(parents=True, exist_ok=True)
+        self._space()
         package = self.home() / f"{self.source.version}.msi"
         fresh = self.home() / "unpacking"
         try:

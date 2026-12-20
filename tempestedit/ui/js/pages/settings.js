@@ -64,6 +64,6 @@ export function show(root) {
         hint('More is faster, but needs more memory with large files.')),
       card('Storage', number('HISTORY ENTRIES TO KEEP', 'history_limit'),
         h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary))),
-      card('Helper Programs', engineLine('office', 'Office documents'), engineLine('calibre', 'Kindle and FB2 books'))));
+      card('Helper Programs', engineLine('office', 'Office documents'), engineLine('calibre', 'Kindle and FB2 books'), engineLine('lama', 'removing objects'))));
   measure();
 }

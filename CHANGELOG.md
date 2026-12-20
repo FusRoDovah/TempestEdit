@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.14.0
+
+**New**
+
+- Remove objects from images and animations: paint over them, and an AI model (LaMa) fills in what could be behind them.
+  It runs on your computer. The model is downloaded once when you use it for the first time (208 MB)
+- Screen Recorder: record a monitor, a window or an area as a video, and make a GIF of it with one click.
+  Ctrl + Alt + R or opening TempestEdit from the taskbar ends the recording
+- JPEG XL: open it (also animated files), and save images as JPEG XL, on request without any loss
+- Paint what has to stay when the background is removed, for example white parts in front of a white background
+- Pixelate, blur, cover or erase exactly what you paint over, not only rectangles
+- Riemersma dithering for GIFs and displays, which shows no rows or patterns
+
+**Fixed**
+
+- Remove Background finds the right colour by itself if the corners of a picture have different colours
+
+**Good to know**
+
+- The AI needs some seconds for every picture. In animations, frames that are the same in that place are only worked on once.
+- Recordings have no sound so far.
+- Animated JPEG XL files can be opened, but not saved.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.13.0
 
 **New in Image Tools**

@@ -2,8 +2,11 @@
 
 import { call, request, toast } from '../api.js';
 import { arrange } from '../arrange.js';
+import { brushTool } from '../brush.js';
 import { button, change, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
 import { cropTool, defaults, tabs, unfold } from '../edits.js';
+import { keeper } from '../effects.js';
+import { engineCard } from '../engine.js';
 import { layerTool } from '../overlay.js';
 import { Project } from '../project.js';
 import { browseFiles, listen, state } from '../state.js';
@@ -26,6 +29,11 @@ let project = null;
 let source = null; // the video or image whose use is being chosen
 let section = 'save';
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
+
+/** Offer this file on the next visit, unless an animation is being edited. */
+export function use(file) {
+  if (!project) source = file;
+}
 
 export function show(root) {
   let leave = () => {};
@@ -97,13 +105,19 @@ function editor(root, { go }) {
     render();
     if (redraw) drawPanel();
   };
+  const painted = (strokes) => {
+    layers.layers[layers.selected].strokes = strokes;
+    layersChanged(true);
+  };
   const layersChanged = (redraw) => {
     outdated();
     render();
     if (redraw) {
       drawPanel();
       handles.draw();
+      brush.draw();
     }
+    engine.draw();
   };
 
   // Player
@@ -112,6 +126,7 @@ function editor(root, { go }) {
   const note = h('p', { class: 'absolute inset-x-0 bottom-0 p-gutter-sm text-center text-body-sm text-status-error bg-dark-surface-container-low/90', hidden: true });
   const film = h('div', { class: 'absolute inset-0 flex items-center justify-center', hidden: true });
   const crop = cropTool(picture, () => options, (final) => {
+    if (crop.active) protect.active = false;
     if (crop.active && view !== 'frames') setView('frames');
     if (final) outdated();
     drawPanel();
@@ -119,6 +134,25 @@ function editor(root, { go }) {
     render();
   });
   const handles = layerTool(picture, layers, layersChanged);
+  const protect = keeper(() => options, () => brush, (final) => {
+    if (protect.active && crop.active) crop.toggle(false);
+    if (protect.active && view !== 'frames') setView('frames');
+    if (protect.active) play(false);
+    if (final) outdated();
+    drawPanel();
+    showFrame();
+    render();
+    brush.draw();
+  });
+  const brush = brushTool(picture, () => {
+    if (view !== 'frames' || playing || crop.active) return null;
+    if (protect.active) return protect.target();
+    const layer = section === 'layers' && layers.layers[layers.selected];
+    return layer?.kind === 'paint' ? { strokes: layer.strokes, set: painted } : null;
+  });
+  layers.brush = brush;
+  const engine = engineCard('lama', 'Removing objects needs an AI model', 'Until it is there, the preview only continues the colours around the object.',
+    () => options.layers.some((layer) => layer.method === 'remove'), () => { outdated(); render(); });
   const playButton = h('button', { type: 'button', class: 'btn btn-icon', title: 'Play or pause (Space)', 'aria-label': 'Play or pause', onclick: () => play(!playing) });
   const position = h('span', { class: 'caption tabular-nums' });
   const viewTabs = h('div');
@@ -140,7 +174,7 @@ function editor(root, { go }) {
     Object.assign(picture.style, { width: `${width * scale}px`, height: `${height * scale}px` });
   }
 
-  const still = () => !playing && !crop.active && view === 'frames';
+  const still = () => !playing && !crop.active && !protect.active && view === 'frames';
 
   /** Draw the current frame with all changes. Only one at a time; the last change wins. */
   async function render() {
@@ -149,6 +183,7 @@ function editor(root, { go }) {
       note.hidden = true;
       handles.draw([]);
       showFrame();
+      brush.draw();
       return;
     }
     again = true;
@@ -166,6 +201,7 @@ function editor(root, { go }) {
         note.hidden = true;
         showFrame();
         handles.draw(made.boxes);
+        if (!again) brush.settled();
       } catch (error) {
         note.textContent = error.message;
         note.hidden = false;
@@ -207,11 +243,13 @@ function editor(root, { go }) {
     if (name === 'result') {
       play(false);
       if (crop.active) crop.toggle(false);
+      protect.active = false;
       if (stale && !creating) create();
     }
     if (name === 'facts') {
       play(false);
       if (crop.active) crop.toggle(false);
+      protect.active = false;
       showFacts();
     }
     drawView();
@@ -399,12 +437,14 @@ function editor(root, { go }) {
     const page = document.getElementById('main');
     const scrolled = page.scrollTop;
     panel.replaceChildren(
-      ...optionPanel({ options, set, crop, still: project.frames.length === 1, layers, layersChanged, section,
+      ...optionPanel({ options, set, crop, protect, still: project.frames.length === 1, layers, layersChanged, section,
         show: (name) => {
           section = name;
           if (crop.active) crop.toggle(false);
+          protect.active = false;
           drawPanel();
           render();
+          brush.draw();
         } }),
       h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, 'Save'),
       others > 1 && singleSource() ? h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side, without your changes to single frames', onclick: () => saveAll() }, `Save All ${others} Animations Like This`) : '');
@@ -445,11 +485,12 @@ function editor(root, { go }) {
   const name = project.clips.length > 1 ? plural(project.clips.length, 'file') : project.clips[0].name;
   root.append(
     heading(name, `${project.width} × ${project.height} px`, button('Add Files', browseFiles), button('Close', close)),
+    engine.element,
     h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
       h('div', { class: 'lg:col-span-8 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
         h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
           h('div', { class: 'flex items-center justify-between gap-gutter-md' }, viewTabs, facts),
-          h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, note, film),
+          h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, brush.layer, note, film),
           h('div', { class: 'flex items-center gap-gutter-md' }, playButton, position, h('span', { class: 'ml-auto w-56' }, insert))),
         h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' }, tools, range, strip)),
       panel));
@@ -467,6 +508,7 @@ function editor(root, { go }) {
     clearTimeout(timer);
     stopKeys();
     resized.disconnect();
+    engine.stop();
     stop();
     if (project) project.onpictures = () => {};
   };

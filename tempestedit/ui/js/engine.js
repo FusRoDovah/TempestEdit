@@ -34,7 +34,7 @@ export function engineCard(name, title, text, needed, ready) {
       h('div', { class: 'flex-1 min-w-64 flex flex-col gap-gutter-xs' },
         h('span', { class: 'font-title text-title-md' }, status.running ? `${status.phase || 'Preparing'} ${status.name}… ${percent}%` : title),
         status.running ? h('div', { class: 'h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden' }, h('div', { class: 'h-full bg-status-downloading', style: `width:${percent}%` }))
-          : h('p', { class: `text-body-sm ${status.error ? 'text-status-error' : 'text-dark-on-surface-variant'}` }, status.error || `${text} It is downloaded once (${size(status.download)}) and takes ${size(status.disk)}. Nothing is installed in Windows, and your files never leave this computer. Without this button it is loaded with the first conversion.`)),
+          : h('p', { class: `text-body-sm ${status.error ? 'text-status-error' : 'text-dark-on-surface-variant'}` }, status.error || `${text} It is downloaded once (${size(status.download)}) and takes ${size(status.disk)}. Nothing is installed in Windows, and your files never leave this computer. Without this button it is loaded when you save.`)),
       status.running ? button('Cancel', async () => { await request('engine_cancel', name); look(); })
         : button('Download Now', async () => { await request('engine_install', name); look(); }, true)));
   }

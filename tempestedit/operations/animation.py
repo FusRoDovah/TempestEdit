@@ -179,6 +179,7 @@ class Animation(Operation):
         return [info.path]
 
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
+        layers.prepare(options["layers"], lambda part: context.step(0.3 * part))
         with ExitStack() as opened:
             sources = []
             count = len(options["clips"])
@@ -299,10 +300,13 @@ class Stage:
     def _open(self, file: Path) -> Image.Image:
         with Image.open(file) as image:
             frame = edits.turn(image.convert("RGBA" if image.mode == "RGBA" else "RGB"), self.options)
-        return effects.tilt(frame, self.options)
+            size = image.size
+        frame = effects.tilt(frame, self.options)
+        frame.info["keep"] = effects.kept(size, self.options)
+        return frame
 
     def _sized(self, frame: Image.Image) -> Image.Image:
-        frame = effects.cut_out(frame, self.options, self._auto)
+        frame = effects.cut_out(frame, self.options, self._auto, frame.info.get("keep"))
         if frame.size != self._canvas:
             frame = _placed(frame, self._canvas, self.options["mixed"], effects.PLACES[self.options["align"]])
         return effects.resize(frame, self.size, self.options)

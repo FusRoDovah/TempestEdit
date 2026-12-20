@@ -15,12 +15,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from tempestedit.core.errors import ProcessingError
-from tempestedit.operations import edits
-from tempestedit.system import fonts
+from tempestedit.operations import brush, edits
+from tempestedit.system import fonts, inpaint
 
-KINDS = ("text", "image", "area")
+KINDS = ("text", "image", "area", "paint")
 MOVES = ("none", "left", "right", "up", "down", "type", "fade", "blink")
-METHODS = ("pixelate", "blur", "solid", "erase")
+METHODS = ("pixelate", "blur", "solid", "erase", "remove")
 MAX_LAYERS = 50
 _DEFAULT_FONTS = ("seguisb.ttf", "segoeui.ttf", "arial.ttf")
 _text_lock = threading.Lock()  # fonts are shared, and FreeType does not allow that at the same time
@@ -64,12 +64,16 @@ def _clean(layer: dict[str, Any]) -> dict[str, Any]:
                               "last": edits.number(layer, "last", 0, 100_000, 0)}
     if result["last"] and result["last"] < result["first"]:
         raise ProcessingError("The last frame of a layer is before its first one")
+    if kind in ("area", "paint"):
+        result |= {"method": edits.choice(layer, "method", METHODS, "pixelate" if kind == "area" else "remove"),
+                   "strength": edits.number(layer, "strength", 1, 100, 30), "color": edits.color(layer, "color", "#000000")}
+    if kind == "paint":
+        return {**result, "strokes": brush.clean(layer.get("strokes"))}
     if kind == "area":
         box = [min(1.0, max(0.0, float(value))) for value in layer.get("box") or (0.3, 0.3, 0.7, 0.7)]
         if len(box) != 4 or box[2] <= box[0] or box[3] <= box[1]:
             raise ProcessingError("A hidden area is empty")
-        return {**result, "box": box, "method": edits.choice(layer, "method", METHODS, "pixelate"),
-                "strength": edits.number(layer, "strength", 1, 100, 30), "color": edits.color(layer, "color", "#000000")}
+        return {**result, "box": box}
     result |= {"x": part("x", 0.5), "y": part("y", 0.85 if kind == "text" else 0.5),
                "opacity": edits.number(layer, "opacity", 1, 100, 100), "angle": edits.number(layer, "angle", -180, 180, 0)}
     if kind == "image":
@@ -87,10 +91,22 @@ def _clean(layer: dict[str, Any]) -> dict[str, Any]:
 def summary(layers: list[dict[str, Any]]) -> list[str]:
     parts = []
     for kind, one, many in (("text", "text", "texts"), ("image", "image on top", "images on top"),
-                            ("area", "hidden area", "hidden areas")):
-        if count := sum(layer["kind"] == kind for layer in layers):
+                            ("area", "hidden area", "hidden areas"), ("removed", "object removed", "objects removed")):
+        if count := sum(("removed" if layer.get("method") == "remove" else "area" if layer["kind"] == "paint" else layer["kind"]) == kind
+                        for layer in layers):
             parts.append(one if count == 1 else f"{count} {many}")
     return parts
+
+
+def needs_model(layers: list[dict[str, Any]]) -> bool:
+    """Whether the AI model has something to do."""
+    return any(layer.get("method") == "remove" and (layer["kind"] == "area" or layer["strokes"]) for layer in layers)
+
+
+def prepare(layers: list[dict[str, Any]], step: Callable[[float], None]) -> None:
+    """Get the AI model if it is needed for the first time."""
+    if needs_model(layers) and not inpaint.ready():
+        inpaint.installer.ensure(step)
 
 
 def changes_with_time(layers: list[dict[str, Any]]) -> bool:
@@ -213,9 +229,20 @@ def _tile(layer: dict[str, Any], size: tuple[int, int], moment: Moment, reel: Re
 
 
 def _hide(image: Image.Image, layer: dict[str, Any]) -> Image.Image:
-    left, top, right, bottom = layer["box"]
-    box = int(left * image.width), int(top * image.height), \
-        max(int(left * image.width) + 1, round(right * image.width)), max(int(top * image.height) + 1, round(bottom * image.height))
+    if layer["kind"] == "paint":
+        shape = brush.mask(layer["strokes"], image.size)
+        if not (box := shape.getbbox()):
+            return image
+    else:
+        shape = None
+        left, top, right, bottom = layer["box"]
+        box = int(left * image.width), int(top * image.height), \
+            max(int(left * image.width) + 1, round(right * image.width)), max(int(top * image.height) + 1, round(bottom * image.height))
+    if layer["method"] == "remove" or (shape and layer["method"] == "erase"):
+        if not shape:
+            shape = Image.new("L", image.size)
+            shape.paste(255, box)
+        return (inpaint.fill if layer["method"] == "remove" else inpaint.smooth)(image, shape)
     part, strength = image.crop(box), layer["strength"]
     if layer["method"] == "solid":
         part = Image.new(image.mode, part.size, layer["color"])
@@ -228,7 +255,7 @@ def _hide(image: Image.Image, layer: dict[str, Any]) -> Image.Image:
     else:
         part = _erase(image, box)
     image = image.copy()
-    image.paste(part, box[:2])
+    image.paste(part, box[:2], shape.crop(box) if shape else None)
     return image
 
 
@@ -266,7 +293,7 @@ def draw(image: Image.Image, layers: list[dict[str, Any]], moment: Moment = Mome
     for layer in layers:
         if not _shown(layer, moment):
             continue
-        if layer["kind"] == "area":
+        if layer["kind"] in ("area", "paint"):
             image = _hide(image, layer)
             continue
         if made := _tile(layer, image.size, moment, (reels or {}).get(layer.get("path", ""))):
@@ -279,7 +306,7 @@ def boxes(size: tuple[int, int], layers: list[dict[str, Any]], moment: Moment = 
     """Where every layer is, in parts of the picture, for the handles in the user interface."""
     result: list[list[float] | None] = []
     for layer in layers:
-        if not _shown(layer, moment):
+        if not _shown(layer, moment) or layer["kind"] == "paint":
             result.append(None)
         elif layer["kind"] == "area":
             result.append(layer["box"])

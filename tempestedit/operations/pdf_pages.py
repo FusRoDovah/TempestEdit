@@ -39,7 +39,7 @@ def untouched_jpeg(info: FileInfo) -> bytes | None:
 
 def photo_data(info: FileInfo, image: Image.Image) -> bytes | None:
     """JPEG data for a PDF. Photos that are no JPEG files would make it huge otherwise."""
-    if (info.format == "heic" or info.format in RAW) and image.mode == "RGB":
+    if (info.format in ("heic", "jxl") or info.format in RAW) and image.mode == "RGB":
         buffer = io.BytesIO()
         image.save(buffer, "JPEG", quality=93, subsampling=0)
         return buffer.getvalue()

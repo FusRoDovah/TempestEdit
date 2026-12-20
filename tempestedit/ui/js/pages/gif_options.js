@@ -15,7 +15,7 @@ const FORMATS = [['gif', 'GIF (works everywhere)'], ['webp', 'WebP (small, moder
   ['c-array', 'C array for small displays (.h)']];
 const WITH_QUALITY = ['webp', 'avif', 'mp4', 'webm', 'mov', 'jpg-zip', 'webp-zip', 'avif-zip', 'webp-sheet', 'jpg-sheet'];
 const WITH_LOOP = ['gif', 'webp', 'apng', 'doorbell'];
-const DITHERS = [['floyd', 'Floyd-Steinberg (best quality)'], ['none', 'None (smallest file)'], ['bayer2', 'Ordered 2 × 2'],
+const DITHERS = [['floyd', 'Floyd-Steinberg (best quality)'], ['riemersma', 'Riemersma (no visible rows)'], ['none', 'None (smallest file)'], ['bayer2', 'Ordered 2 × 2'],
   ['bayer3', 'Ordered 3 × 3'], ['bayer4', 'Ordered 4 × 4'], ['bayer8', 'Ordered 8 × 8'], ['dots4', 'Halftone 4 × 4'],
   ['dots6', 'Halftone 6 × 6'], ['dots8', 'Halftone 8 × 8'], ['circle5', 'Circles 5 × 5'], ['circle6', 'Circles 6 × 6'],
   ['circle7', 'Circles 7 × 7'], ['checks', 'Checks']];
@@ -92,19 +92,19 @@ function time(options, set, still) {
   ];
 }
 
-/** context: { options, set(key, value, redraw), crop, still, layers, layersChanged(redraw), section, show(section) } */
+/** context: { options, set(key, value, redraw), crop, protect, still, layers, layersChanged(redraw), section, show(section) } */
 export function optionPanel(context) {
   const { options, set, section } = context;
   const content = {
     save: () => save(options, set),
     time: () => time(options, set, context.still),
-    picture: () => [...editGroups(options, set, context.crop).slice(0, 2), ...effectGroups(options, set, state.defaults.animation)[0],
+    picture: () => [...editGroups(options, set, context.crop).slice(0, 2), ...effectGroups(options, set, state.defaults.animation, context.protect)[0],
       group('Frames of Different Sizes', options.mixed !== 'fit' || options.first_behind,
         labelled('FRAMES THAT ARE NOT LIKE THE FIRST', select([['fit', 'Fit in'], ['fill', 'Fill and cut off'], ['stretch', 'Stretch'], ['original', 'Keep their size']],
           options.mixed, (value) => set('mixed', value))),
         labelled('POSITION', select(PLACES, options.align, (value) => set('align', value))),
         checkbox('First frame as background', options.first_behind, (value) => set('first_behind', value)))],
-    effects: () => [editGroups(options, set, context.crop)[2], ...effectGroups(options, set, state.defaults.animation)[1]],
+    effects: () => [editGroups(options, set, context.crop)[2], ...effectGroups(options, set, state.defaults.animation, context.protect)[1]],
     layers: () => layerPanel(context.layers, context.layersChanged),
   };
   const sections = tabs(SECTIONS, section, context.show);

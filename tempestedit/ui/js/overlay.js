@@ -8,24 +8,26 @@ import { request } from './api.js';
 
 const MOVES = [['none', 'Stay'], ['left', 'Run to the left'], ['right', 'Run to the right'], ['up', 'Run upwards'], ['down', 'Run downwards'],
   ['type', 'Typewriter'], ['fade', 'Fade in and out'], ['blink', 'Blink']];
-const METHODS = [['pixelate', 'Pixelate'], ['blur', 'Blur'], ['solid', 'Cover'], ['erase', 'Erase']];
+const METHODS = [['pixelate', 'Pixelate'], ['blur', 'Blur'], ['solid', 'Cover'], ['erase', 'Erase'], ['remove', 'Remove with AI']];
 const TEXT = { kind: 'text', text: 'Text', font: '', size: 12, x: 0.5, y: 0.85, color: '#ffffff', outline: 30, outline_color: '#000000',
   back: '', angle: 0, opacity: 100, move: 'none', first: 1, last: 0 };
 const IMAGE = { kind: 'image', path: '', x: 0.5, y: 0.5, size: 30, opacity: 100, angle: 0, repeat: true, first: 1, last: 0 };
 const AREA = { kind: 'area', method: 'pixelate', box: [0.3, 0.3, 0.7, 0.7], strength: 30, color: '#000000', first: 1, last: 0 };
-const ICONS = { text: 'text_fields', image: 'image', area: 'visibility_off' };
+const PAINT = { kind: 'paint', method: 'remove', strokes: [], strength: 30, color: '#000000', first: 1, last: 0 };
+const ICONS = { paint: 'brush', text: 'text_fields', image: 'image', area: 'visibility_off' };
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 
 function title(layer) {
   if (layer.kind === 'text') return layer.text.trim() || 'Empty text';
   if (layer.kind === 'image') return layer.path.split(/[\\/]/).pop();
-  return `${METHODS.find(([key]) => key === layer.method)[1]} area`;
+  if (layer.method === 'remove') return 'Removed object';
+  return `${METHODS.find(([key]) => key === layer.method)[1]} ${layer.kind === 'paint' ? 'what is painted' : 'area'}`;
 }
 
 /**
  * The list of layers and the controls of the selected one.
  * model: { layers, selected, frames, selection() -> [first, last] or null }; changed(redraw) after every change.
- * A still image has model.still, and no controls for time.
+ * A still image has model.still, and no controls for time. model.brush is the tool for painted areas.
  */
 export function layerPanel(model, changed) {
   const { layers } = model;
@@ -77,11 +79,15 @@ export function layerPanel(model, changed) {
       maybeColor('Box behind the text', current, 'back', set, '#000000')],
     image: () => [chooser('image', current, 'path', (key, path) => { if (path) set(key, path, true); }), ...free(),
       !model.still && checkbox('Repeat a shorter animation', current.repeat, (value) => set('repeat', value))],
-    area: () => [tabs(METHODS, current.method, (key) => set('method', key, true)),
+    area: () => [current.kind === 'paint' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Paint over it in the picture, a little beyond its edges and shadows.'),
+      ...(current.kind === 'paint' ? model.brush.controls() : []),
+      tabs(METHODS, current.method, (key) => set('method', key, true)),
+      current.method === 'remove' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'The AI invents what could be behind it. It runs on this computer and needs some seconds for every picture.'),
       current.method === 'erase' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Fills the area from its surroundings. Works best on even backgrounds.'),
       ['pixelate', 'blur'].includes(current.method) && slider('STRENGTH', current, 'strength', [1, 100], set),
       current.method === 'solid' && colorField('Colour', current, 'color', set)],
   };
+  controls.paint = controls.area;
   return [
     h('div', { class: 'grid grid-cols-2 gap-gutter-xs' },
       button('Add Text', () => add({ ...TEXT, y: layers.some((layer) => layer.kind === 'text') ? 0.5 : 0.85 })),
@@ -90,11 +96,11 @@ export function layerPanel(model, changed) {
         const path = await request('choose_one', 'image');
         if (path) add({ ...IMAGE, path });
       }),
-      button('Hide an Area', () => add(AREA))),
+      button('Hide an Area', () => add(AREA)), button('Remove an Object', () => add(PAINT))),
     layers.length ? h('div', { class: 'flex flex-col gap-gutter-xs' }, layers.map(row))
       : h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, model.still ? 'Put texts, logos and other pictures on top, or hide parts of the picture. Everything can be moved with the mouse.'
         : 'Put texts, counters, images or other animations on top, or hide parts of the picture. Everything can be moved with the mouse.'),
-    ...(current ? [...controls[current.kind](), ...common] : []),
+    ...(current ? [...controls[current.kind]().flat(), ...common] : []),
   ].filter(Boolean);
 }
 

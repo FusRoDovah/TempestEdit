@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from tempestedit.core.errors import ProcessingError
-from tempestedit.operations import edits
+from tempestedit.operations import brush, edits
 
 PRESETS = ("none", "gotham", "lomo", "nashville", "toaster", "monochrome")
 ARTS = ("none", "oil", "emboss", "posterize", "solarize", "halftone", "pixels", "pixelart")
@@ -56,7 +56,7 @@ def clean(options: dict[str, Any]) -> dict[str, Any]:
         "key": edits.choice(options, "key", KEYS, "none"), "key_color": color("key_color", ""),
         "key_fuzz": number("key_fuzz", 0, 100, 10), "key_soft": number("key_soft", 0, 100, 5),
         "key_shrink": number("key_shrink", 0, 20, 0), "key_feather": number("key_feather", 0, 20, 0),
-        "key_despill": bool(options.get("key_despill")), "key_fill": color("key_fill", ""),
+        "key_despill": bool(options.get("key_despill")), "key_keep": brush.clean(options.get("key_keep")), "key_fill": color("key_fill", ""),
         "hue": number("hue", -180, 180, 0), "lightness": number("lightness", 0, 200, 100),
         "exposure": number("exposure", -50, 50, 0), "gamma": number("gamma", 10, 500, 100), "opacity": number("opacity", 1, 100, 100),
         "tint": number("tint", 0, 100, 0), "tint_color": color("tint_color", "#00e5ff"),
@@ -147,11 +147,13 @@ def resize(image: Image.Image, size: tuple[int, int], options: dict[str, Any]) -
 
 
 def corner_color(image: Image.Image) -> tuple[int, int, int]:
-    """The most likely background: the middle value of the pixels in the corners."""
+    """The most likely background: the colour that most pixels in the corners have."""
     data, side = np.asarray(image.convert("RGB")), max(1, min(image.size) // 40)
     spots = [data[:side, :side], data[:side, -side:], data[-side:, :side], data[-side:, -side:]]
-    middle = np.median(np.concatenate([spot.reshape(-1, 3) for spot in spots]), axis=0)
-    return tuple(int(value) for value in middle)  # type: ignore[return-value]
+    pixels = np.concatenate([spot.reshape(-1, 3) for spot in spots]).astype(np.int16)
+    middles = [np.median(spot.reshape(-1, 3), axis=0) for spot in spots]
+    best = max(middles, key=lambda middle: int((np.abs(pixels - middle).max(axis=1) < 24).sum()))
+    return tuple(int(value) for value in best)  # type: ignore[return-value]
 
 
 def _outside(candidate: np.ndarray) -> np.ndarray:
@@ -173,13 +175,23 @@ def _outside(candidate: np.ndarray) -> np.ndarray:
     return reached
 
 
-def cut_out(image: Image.Image, options: dict[str, Any], auto: tuple[int, int, int] | None = None) -> Image.Image:
+def kept(size: tuple[int, int], options: dict[str, Any]) -> Image.Image | None:
+    """The painted area that is never background. `size` is that of the original picture, which was painted on."""
+    if options["key"] == "none" or not options["key_keep"]:
+        return None
+    mask = edits.turn(brush.mask(options["key_keep"], size), options)
+    return mask.rotate(-options["tilt"], Image.Resampling.BICUBIC, expand=True) if options["tilt"] else mask
+
+
+def cut_out(image: Image.Image, options: dict[str, Any], auto: tuple[int, int, int] | None = None,
+            keep_mask: Image.Image | None = None) -> Image.Image:
     """Make the background transparent, or fill it with another colour."""
     if options["key"] == "none":
         return image
     image = image.convert("RGBA")
     data = np.array(image, dtype=np.int16)
     colors = data[..., :3]
+    original = image if keep_mask else None
     fuzz, soft = options["key_fuzz"] * 2.55, options["key_soft"] * 2.55
     target = ImageColor.getrgb(options["key_color"])[:3] if options["key_color"] else auto or corner_color(image)
     if options["key"] == "light":
@@ -206,6 +218,8 @@ def cut_out(image: Image.Image, options: dict[str, Any], auto: tuple[int, int, i
     if options["key_feather"]:
         alpha = ImageChops.darker(alpha, alpha.filter(ImageFilter.GaussianBlur(options["key_feather"])))
     result.putalpha(ImageChops.multiply(result.getchannel("A"), alpha))
+    if original:
+        result.paste(original, mask=keep_mask)
     return _on(result, options["key_fill"]) if options["key_fill"] else result
 
 

@@ -11,7 +11,7 @@ from typing import Any
 import numpy
 from PIL import Image, ImageCms, ImageOps
 
-from tempestedit.core import image_facts, pictures
+from tempestedit.core import image_facts, pictures  # pictures adds formats to Pillow
 from tempestedit.core.detect import IMAGE, RAW, FileInfo, detect
 from tempestedit.core.errors import ProcessingError
 from tempestedit.operations import edits, effects, layers
@@ -19,13 +19,14 @@ from tempestedit.operations.base import Context, Operation
 
 Image.MAX_IMAGE_PIXELS = 125_000_000  # Pillow refuses files above twice this size
 
-READABLE = {"png", "jpg", "webp", "bmp", "tiff", "avif", "ico", "gif", "heic", "svg", *RAW}
+READABLE = {"png", "jpg", "webp", "bmp", "tiff", "avif", "ico", "gif", "heic", "svg", "jxl", *RAW}
 TARGETS = {"webp": "WEBP", "png": "PNG", "jpg": "JPEG", "avif": "AVIF", "tiff": "TIFF",
-           "bmp": "BMP", "heic": "HEIF", "ico": "ICO"}
-LOSSY = {"webp", "jpg", "avif", "heic"}
+           "bmp": "BMP", "heic": "HEIF", "jxl": "JXL", "ico": "ICO"}
+LOSSY = {"webp", "jpg", "avif", "heic", "jxl"}
 # The HEIC encoder counts differently: the second row looks like a JPG with the first (measured with photos).
 _HEIC_QUALITY = (1, 30, 60, 85, 95, 100), (5, 31, 43, 54, 62, 80)
 _OVERLAY = 2000  # pixels of an SVG file on top of a picture
+_ORIENTATION = 0x0112
 _ICONS = (16, 24, 32, 48, 64, 128, 256)
 OPAQUE = {"jpg", "bmp"}
 _MAX_SIDE = {"webp": 16_383, "jpg": 65_500}
@@ -44,7 +45,13 @@ def open_image(info: FileInfo, side: int = 0) -> Image.Image:
             if getattr(image, "is_animated", False) and image.format not in ("MPO", "HEIF"):
                 raise ProcessingError("This file has several frames or pages. Only still images "
                                       "are supported so far")
-            upright = ImageOps.exif_transpose(image)
+            if image.format == "JXL" and not image.jpeg:  # is upright already, only its metadata do not know
+                image.getexif().pop(_ORIENTATION, None)
+                image.load()
+                upright = image.copy()
+                upright.info["exif"] = image_facts.exif_bytes(image.getexif())
+            else:
+                upright = ImageOps.exif_transpose(image)
             if info.format == "tiff" and (facts := pictures.facts(info.path)):
                 upright.info["exif"] = facts  # Pillow does not hand them on from TIFF files
             return upright
@@ -52,7 +59,7 @@ def open_image(info: FileInfo, side: int = 0) -> Image.Image:
         raise
     except Image.DecompressionBombError:
         raise ProcessingError("This image has too many pixels") from None
-    except (OSError, SyntaxError, ValueError) as exc:  # what Pillow raises for broken data
+    except (OSError, SyntaxError, ValueError, RuntimeError) as exc:  # what Pillow and the JPEG XL reader raise for broken data
         raise ProcessingError("This file is damaged or incomplete") from exc
 
 
@@ -88,12 +95,12 @@ def _reels(options: dict[str, Any]) -> dict[str, layers.Reel]:
 def render(image: Image.Image, options: dict[str, Any], context: Context) -> Image.Image:
     """Apply all changes. The result carries no metadata."""
     target = options["format"]
-    info = image.info
+    info, original = image.info, image.size
     image = edits.turn(image, options)
     image.info = info
     changed = effects.active(options) or bool(options["layers"])
     if changed:
-        image = effects.cut_out(effects.tilt(to_rgb(image), options), options)
+        image = effects.cut_out(effects.tilt(to_rgb(image), options), options, keep_mask=effects.kept(original, options))
         image.info = info
     size = edits.target_size(image.size, options)
     limit = _MAX_SIDE.get(target)
@@ -160,6 +167,8 @@ def encode(image: Image.Image, source: Image.Image, options: dict[str, Any], tar
         extra.update(optimize=True, progressive=True)
     elif fmt == "webp":
         extra["method"] = 5
+    elif fmt == "jxl":
+        extra.update(lossless_jpeg=False, lossless=options["quality"] == 100)
     elif fmt == "png":
         extra["optimize"] = True
     elif fmt == "tiff":
@@ -227,6 +236,7 @@ class ImageConvert(Operation):
 
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
         context.step(0.05)
+        layers.prepare(options["layers"], lambda part: context.step(0.3 * part))
         source = open_image(info)
         if info.format == "svg":
             source, options = _enlarged(info, source, options)

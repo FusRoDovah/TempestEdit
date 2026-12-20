@@ -20,7 +20,7 @@ def compress(info: FileInfo) -> tuple[str, dict[str, Any]]:
     if info.kind == IMAGE and operations.find("image.convert").accepts(info):
         if info.format == "png":
             return "image.convert", {"format": "png", "palette": True}
-        return "image.convert", {"format": info.format if info.format in ("jpg", "webp", "avif", "heic") else "webp", "quality": 70}
+        return "image.convert", {"format": info.format if info.format in ("jpg", "webp", "avif", "heic", "jxl") else "webp", "quality": 70}
     if info.kind == VIDEO:
         return "video.convert", {"format": "mp4", "quality": 55}
     if info.kind == AUDIO:

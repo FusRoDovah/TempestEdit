@@ -7,6 +7,7 @@ import logging
 import os
 import subprocess
 import threading
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
@@ -20,15 +21,15 @@ from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
 from tempestedit.operations import pdf_info, pdf_ocr
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import calibre, explorer, fonts, ocr, office, sevenzip
+from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, sevenzip
 
 log = logging.getLogger(__name__)
 
 MAX_IMPORT = 5000
 MAX_LISTED = 30_000
-_ENGINES = {"office": office, "calibre": calibre}
+_ENGINES = {"office": office, "calibre": calibre, "lama": inpaint}
 _TYPES = {
-    "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif;*.heic;*.heif;*.svg)", "All files (*.*)"),
+    "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif;*.heic;*.heif;*.jxl;*.svg)", "All files (*.*)"),
     "audio": ("Sound and video (*.mp3;*.wav;*.flac;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.aiff;*.mp4;*.mkv;"
               "*.mov;*.webm)", "All files (*.*)"),
     "font": ("Fonts (*.ttf;*.otf;*.ttc)",),
@@ -93,6 +94,8 @@ class Bridge:
         self._compressed = previews.Compressed(preview_dir)
         self._documents = previews.Documents(preview_dir)
         self._player = Player(preview_dir)
+        self._large = self._was_large = False  # the window fills the screen
+        self._recorder = recorder.Recorder(self._recorded)
         self._window: Any = None
         self._events: list[dict[str, Any]] = []
         self._events_lock = threading.Lock()
@@ -101,9 +104,21 @@ class Bridge:
         self._window = window
         window.events.loaded += self._listen_for_drops
         window.events.closed += self._detach
+        window.events.restored += self._back
+        window.events.maximized += self._back
+        window.events.maximized += lambda: setattr(self, "_large", True)
+        window.events.restored += lambda: setattr(self, "_large", False)
 
     def _detach(self) -> None:
         self._window = None
+        self._recorder.stop()
+
+    def _back(self) -> None:
+        self._recorder.stop()  # whoever looks at TempestEdit again is finished
+
+    def _bring_back(self, large: bool) -> None:
+        if self._window:
+            self._window.maximize() if large else self._window.restore()
 
     def _listen_for_drops(self) -> None:
         # Only Python gets the full paths of dropped files.
@@ -378,7 +393,56 @@ class Bridge:
     def engine_remove(self, name: str) -> None:
         if self._engine.busy:
             raise ProcessingError("Wait until all jobs are finished")
-        office.remove() if name == "office" else calibre.installer.remove()
+        module = _ENGINES[name]
+        module.installer.remove() if module is calibre else module.remove()
+
+    # Screen recorder ----------------------------------------------------
+
+    @_reply
+    def record_sources(self) -> dict[str, Any]:
+        return {"screens": [{"width": box.width, "height": box.height} for box in recorder.screens()], "windows": recorder.windows()}
+
+    @_reply
+    def record_look(self, screen: int) -> dict[str, Any]:
+        """A picture of a monitor without the window of TempestEdit."""
+        large = self._large
+        self._window.minimize()
+        try:
+            time.sleep(0.5)  # until it has disappeared
+            return recorder.look(screen)
+        finally:
+            self._bring_back(large)
+
+    @_reply
+    def record_start(self, options: dict[str, Any]) -> None:
+        recorder.area_of(options)  # says what is wrong before the window disappears
+        self._was_large = self._large
+        self._window.minimize()
+        time.sleep(0.5)
+        try:
+            self._recorder.start(options, paths.expand(self._settings.get().output_dir))
+        except Exception:
+            self._bring_back(self._was_large)
+            raise
+
+    @_reply
+    def record_stop(self) -> None:
+        self._recorder.stop()
+
+    @_reply
+    def record_status(self) -> dict[str, Any]:
+        return self._recorder.status()
+
+    def _recorded(self, file: Path | None, problem: str) -> None:
+        if file:
+            self._push("recorded", path=str(file), **inspect([str(file)]))
+        else:
+            self._push("error", text=problem)
+        self._bring_back(self._was_large)
+
+    @_reply
+    def show_file(self, path: str) -> None:
+        self._show(Path(path))
 
     # Jobs ---------------------------------------------------------------
 

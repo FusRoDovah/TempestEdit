@@ -191,6 +191,8 @@ def _take_apart(clip: Clip, folder: Path, step: Step) -> dict[str, Any]:
     info = detect(clip.path)
     if info.kind == VIDEO:
         return _from_video(clip, folder, step)
+    if info.format == "jxl" and info.animated:
+        return _from_jxl(clip.path, folder, step)
     if info.animated:
         return _from_animation(clip.path, folder, step)
     # Imported here because the operations are built on top of this module.
@@ -264,6 +266,29 @@ def _from_animation(file: Path, folder: Path, step: Step) -> dict[str, Any]:
     except (OSError, SyntaxError, ValueError, EOFError) as exc:
         raise ProcessingError("This file is damaged or incomplete") from exc
     return {"durations": durations, "size": size, "loops": loops, "damaged": damaged}
+
+
+def _from_jxl(file: Path, folder: Path, step: Step) -> dict[str, Any]:
+    """Pillow only knows the first frame of these, so FFmpeg does it."""
+    data = file.read_bytes()
+    if len(data) < 5000:  # FFmpeg gives up on such small files, unless something follows
+        file = folder / "padded.jxl"
+        file.write_bytes(data + bytes(5000))
+    times = media.frame_times(file)
+    if len(times) > MAX_FRAMES:
+        raise ProcessingError(f"This animation has {len(times)} frames. At most {MAX_FRAMES} are possible")
+    media.run(["-i", str(file), "-fps_mode", "passthrough", "-pix_fmt", "rgba", "-compression_level", "1",
+               "-start_number", "0", str(folder / "%05d.png")], sum(times), step)
+    files = sorted(folder.glob("*.png"))
+    if not files:
+        raise ProcessingError("This file is damaged or incomplete")
+    for name in files:
+        with Image.open(name) as image:
+            size, plain = image.size, _opaque(image.convert("RGBA"))
+        if plain.mode == "RGB":
+            plain.save(name, compress_level=1)
+    durations = [1000 * time if time > 0.01 else 100.0 for time in times]
+    return {"durations": (durations + [100.0] * len(files))[:len(files)], "size": size}
 
 
 def _from_video(clip: Clip, folder: Path, step: Step) -> dict[str, Any]:

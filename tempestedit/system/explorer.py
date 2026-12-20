@@ -25,7 +25,7 @@ _PICTURES = ("png", "jpg", "webp", "avif", "pdf")
 _TEXTS = ("pdf", "docx", "odt", "html", "md", "txt", "epub")
 # kind: (endings, favourites for "Convert to", page in the app, name of the entry for it)
 _KINDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str, str]] = {
-    IMAGE: (("png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "avif", "ico", "heic", "heif", "svg", "dng", "cr2", "cr3", "nef", "arw",
+    IMAGE: (("png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff", "avif", "ico", "heic", "heif", "jxl", "svg", "dng", "cr2", "cr3", "nef", "arw",
              "orf", "rw2", "raf"), _PICTURES, "image", "Resize or Edit Image"),
     "animation": (("gif",), ("mp4", "webm", "webp-moving", "apng", "frames"), "gif", "GIF Tools"),
     VIDEO: (("mp4", "mkv", "mov", "webm", "avi", "wmv", "m4v", "mpg", "mpeg", "flv"), ("mp4", "mkv", "webm", "mov", "gif", "mp3", "sound"),
@@ -37,7 +37,7 @@ _KINDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str, str]] = {
     EBOOK: (("epub", "azw3", "mobi", "fb2"), ("epub", "azw3", "pdf", "docx", "txt"), "ebook", "Ebook Tools"),
     ARCHIVE: (("zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "zst", "cab", "iso"), ("zip", "7z", "tar.gz"), "archive", "Look into Archive"),
 }
-_SMALLER = {*(_KINDS[IMAGE][0][:8]), "heic", "heif", "gif", *_KINDS[VIDEO][0], *_KINDS[AUDIO][0], "pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp"}
+_SMALLER = {*(_KINDS[IMAGE][0][:8]), "heic", "heif", "jxl", "gif", *_KINDS[VIDEO][0], *_KINDS[AUDIO][0], "pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp"}
 
 Entry = tuple[str, Any]  # title, and an action or a list of entries
 

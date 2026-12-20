@@ -9,11 +9,13 @@ video and audio work.
 ## What works
 
 - Add files or whole folders; the type is recognised by content, not by file name
-- Crop, rotate, resize, colour, label, convert and compress images: PNG, JPG, WebP, AVIF, HEIC, TIFF, BMP and ICO
+- Crop, rotate, resize, colour, label, convert and compress images: PNG, JPG, WebP, AVIF, HEIC, JPEG XL, TIFF, BMP and ICO
   (also reads RAW photos of most cameras, SVG drawings and still GIF)
 - Filters, pixel art, distortion, borders, round corners, reflections and captions for images and
   animations; remove or replace a background of one colour
 - Put texts, logos and pictures on images, hide areas, make collages and grids, and split images into parts
+- Remove objects from images and animations with AI that runs on your computer
+- Record the screen, a window or an area as video or GIF
 - See, change or remove image metadata without saving the picture again, and pick colours
 - Create and edit animations frame by frame, see [GIF & Animation](#gif--animation)
 - Merge, reorder, turn, duplicate and delete PDF pages, also from several files and with images
@@ -126,14 +128,14 @@ already.
 and Python 3.11 or newer.
 
 Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
-`%LOCALAPPDATA%\TempestEdit`, where the downloaded LibreOffice and Calibre are as well.
+`%LOCALAPPDATA%\TempestEdit`, where the downloaded LibreOffice, Calibre and AI model are as well.
 
 ## Structure
 
 | Folder | Content |
 | --- | --- |
 | `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, documents, ebooks, archives, history, settings |
-| `tempestedit/system` | Windows, 7-Zip, LibreOffice, Calibre, Edge, fonts |
+| `tempestedit/system` | Windows, 7-Zip, LibreOffice, Calibre, the AI model, screen recorder, Edge, fonts |
 | `tempestedit/operations` | One module per operation, all with the same interface |
 | `tempestedit/ui` | The interface, plain HTML and JavaScript modules |
 | `tempestedit/conversions.py` | Which file can become what, over all operations |
@@ -180,4 +182,7 @@ and x265 (GPL), RAW photos by [rawpy](https://github.com/letmaik/rawpy) (MIT) wi
 [resvg](https://github.com/linebender/resvg) (MPL 2.0 or MIT and Apache License 2.0). Text recognition uses Windows itself through
 [PyWinRT](https://github.com/pywinrt/pywinrt) (MIT). FFmpeg is downloaded separately and is
 licensed under the GPL 3.0. 7-Zip is licensed under the LGPL, with a restriction for its RAR code. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0),
-and Calibre from its own website (GPL 3.0).
+and Calibre from its own website (GPL 3.0). JPEG XL is handled by
+[pillow-jxl-plugin](https://github.com/Isotr0py/pillow-jpegxl-plugin) (GPL 3.0) with libjxl (BSD). Objects are removed with
+[LaMa](https://github.com/advimman/lama) in the [version for ONNX](https://huggingface.co/Carve/LaMa-ONNX) (Apache License 2.0),
+which is downloaded on demand (208 MB) and runs in [ONNX Runtime](https://onnxruntime.ai/) (MIT).

@@ -5,11 +5,12 @@ export const SECTIONS = [
   { id: 'home', title: 'Home', icon: 'apps' },
   { id: 'image', title: 'Image Tools', icon: 'image', tools: [
     ['Resize Image', 'Exact pixels, percent or maximum size', 'photo_size_select_large', 'edit'],
-    ['Convert Image', 'PNG, JPG, WebP, AVIF, HEIC, TIFF, BMP, ICO', 'transform', 'edit'],
+    ['Convert Image', 'PNG, JPG, WebP, AVIF, HEIC, JPEG XL, TIFF, ICO', 'transform', 'edit'],
     ['Open RAW, HEIC & SVG', 'Photos of cameras and iPhones, and drawings', 'image', 'edit'],
     ['Crop & Rotate Image', 'Free or fixed shape, flip and turn', 'crop', 'edit'],
     ['Compress Image', 'Quality, colours and metadata', 'compress', 'edit'],
     ['Watermark & Text on Image', 'Logos, texts and pictures on top, or hide areas', 'branding_watermark', 'layers'],
+    ['Remove Object from Image', 'Paint over it, and AI fills in what is behind', 'brush', 'layers'],
     ['Photo Collage', 'Arranges pictures without cutting them', 'apps', 'combine'],
     ['Combine Images', 'Side by side, below each other or as a grid', 'view_column', 'combine'],
     ['Split Image', 'Into equal parts or tiles of a fixed size', 'content_cut', 'split'],
@@ -25,6 +26,7 @@ export const SECTIONS = [
     ['Text & Images on GIF', 'Captions, counters, watermarks, moving text', 'text_fields'],
     ['GIF Effects', 'Filters, pixel art, distortion, frames, reflection', 'auto_fix_high'],
     ['Remove GIF Background', 'Transparent or another colour', 'layers'],
+    ['Remove Object from GIF', 'Paint over it, and AI fills in what is behind', 'brush'],
     ['Censor GIF', 'Blur, pixelate, cover or erase an area', 'visibility_off'],
     ['Animate Image', 'Wave, zoom, spin, shake, glitch and more', 'animated_images'],
     ['Combine GIFs', 'Side by side, below each other or as a grid', 'view_column'],
@@ -64,6 +66,9 @@ export const SECTIONS = [
     ['Cut & Join Audio', 'Trim, split, reorder and merge', 'content_cut'],
     ['Improve Audio', 'Loudness, noise, bass, pauses', 'graphic_eq'],
     ['Audio Tags', 'Title, artist, album, cover', 'sell'],
+  ] },
+  { id: 'record', title: 'Screen Recorder', icon: 'screen_record', tools: [
+    ['Record Screen', 'A monitor, a window or an area as video or GIF', 'screen_record'],
   ] },
   { id: 'document', title: 'Document Tools', icon: 'description', tools: [
     ['Document to PDF', 'Word, Excel, PowerPoint, HTML, Markdown, CSV', 'picture_as_pdf', 'convert'],

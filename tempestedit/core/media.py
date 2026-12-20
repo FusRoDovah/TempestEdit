@@ -201,6 +201,14 @@ def inspect(file: Path) -> Facts:
                  tuple(audio), tuple(subtitles), tags, bool(cover))
 
 
+def frame_times(file: Path) -> list[float]:
+    """How many seconds every picture of a file is shown."""
+    result = subprocess.run(
+        [_program("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries", "frame=duration_time", "-of",
+         "csv=p=0", str(file)], capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    return [_number(line.strip().strip(",")) for line in result.stdout.splitlines() if line.strip()]
+
+
 def probe(file: Path) -> MediaInfo:
     """The most important facts about a video."""
     facts = inspect(file)

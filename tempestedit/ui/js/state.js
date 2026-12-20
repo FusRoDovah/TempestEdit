@@ -4,7 +4,7 @@ import { request, toast } from './api.js';
 import { plural } from './dom.js';
 
 export const state = { settings: {}, choices: {}, ranges: {}, defaults: {}, targets: {}, bookTargets: {}, archiveTargets: [], conversions: {}, jobs: [], files: [],
-  without: new Set() };
+  without: new Set(), recording: null };
 
 const listeners = new Set();
 export function listen(listener) {

@@ -40,8 +40,19 @@ export function fontField(options, key, set) {
     }));
 }
 
-/** Two lists of groups: [for the picture, for its style]. `base` holds the defaults. */
-export function effectGroups(options, set, base) {
+/** Painting what must not be removed with the background. `brush` is the tool; changed(active) redraws the page. */
+export function keeper(options, brush, changed) {
+  const tool = {
+    active: false,
+    toggle(on = !tool.active) { tool.active = on; changed(false); },
+    controls: () => brush().controls(),
+    target: () => ({ strokes: options().key_keep, stay: true, set: (strokes) => { options().key_keep = strokes; changed(true); } }),
+  };
+  return tool;
+}
+
+/** Two lists of groups: [for the picture, for its style]. `base` holds the defaults, `protect` paints what stays (see keeper()). */
+export function effectGroups(options, set, base, protect) {
   const differs = (...keys) => keys.some((key) => (options[key] ?? '') !== (base[key] ?? ''));
   const reset = (...keys) => button('Reset', () => {
     for (const key of keys) options[key] = base[key];
@@ -68,6 +79,8 @@ export function effectGroups(options, set, base) {
         slider('SOFTEN EDGE', options, 'key_feather', [0, 10], set, ' px'),
         ['edges', 'all'].includes(options.key) && checkbox('Remove colour cast (green screen)', options.key_despill, (value) => set('key_despill', value)),
         maybeColor('Fill with a new colour', options, 'key_fill', set),
+        button(protect.active ? 'Done Painting' : options.key_keep.length ? 'Change What Is Protected' : 'Paint What Has to Stay', () => protect.toggle()),
+        ...(protect.active ? [h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Paint over everything that must not become transparent, for example white parts in front of a white background.'), ...protect.controls()] : []),
       ])),
   ];
   const styles = [

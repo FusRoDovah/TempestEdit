@@ -2,9 +2,11 @@
 // The other tabs are in image_more.js.
 
 import { call, request, toast } from '../api.js';
+import { brushTool } from '../brush.js';
 import { button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
 import { colorField, cropTool, defaults, editGroups, slider, tabs } from '../edits.js';
-import { effectGroups } from '../effects.js';
+import { effectGroups, keeper } from '../effects.js';
+import { engineCard } from '../engine.js';
 import { layerPanel, layerTool } from '../overlay.js';
 import { browseFiles, browseFolder, listen, removeFiles, state } from '../state.js';
 import { combine, details, split } from './image_more.js';
@@ -12,8 +14,8 @@ import { combine, details, split } from './image_more.js';
 const OPERATION = 'image.convert';
 const FORMATS = [['webp', 'WebP (small, modern)'], ['png', 'PNG (lossless)'], ['jpg', 'JPG (compatible)'],
   ['avif', 'AVIF (smallest, slower)'], ['tiff', 'TIFF (lossless)'], ['bmp', 'BMP (uncompressed)'],
-  ['heic', 'HEIC (iPhone, small)'], ['ico', 'ICO (Windows icon)']];
-const LOSSY = ['webp', 'jpg', 'avif', 'heic'];
+  ['heic', 'HEIC (iPhone, small)'], ['jxl', 'JPEG XL (small, new)'], ['ico', 'ICO (Windows icon)']];
+const LOSSY = ['webp', 'jpg', 'avif', 'heic', 'jxl'];
 const RAW = ['dng', 'cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'sr2', 'srf', 'orf', 'rw2', 'raf', 'pef', 'srw', 'erf', 'kdc', 'dcr', 'mrw', 'mef', 'mos', 'iiq', '3fr', 'fff', 'rwl', 'x3f'];
 const SHOWN = 100;
 const hint = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, text);
@@ -48,6 +50,7 @@ export function show(root, section, open, wanted) {
   const sideButton = (name, text) => h('button', { type: 'button', class: 'tab', onclick: () => {
     side = name;
     if (side === 'result' && crop.active) crop.toggle(false);
+    if (side === 'result' && protect.active) protect.toggle(false);
     drawPreview();
   } }, text);
   const before = sideButton('original', 'Original');
@@ -57,7 +60,7 @@ export function show(root, section, open, wanted) {
   const saved = h('span', { class: 'font-mono text-mono-sm tabular-nums h-4' });
 
   const crop = cropTool(picture, () => options, (final) => {
-    if (crop.active) side = 'original';
+    if (crop.active) { side = 'original'; protect.active = false; }
     if (final) touched();
     drawOptions();
     drawPreview();
@@ -68,6 +71,22 @@ export function show(root, section, open, wanted) {
     if (redraw) drawOptions();
     touched();
   });
+  const protect = keeper(() => options, () => brush, (final) => {
+    if (protect.active && crop.active) crop.toggle(false);
+    side = protect.active ? 'original' : 'result';
+    if (final) touched();
+    drawOptions();
+    drawPreview();
+  });
+  const brush = brushTool(picture, () => {
+    if (crop.active) return null;
+    if (protect.active) return protect.target();
+    const layer = arranging() && layers.layers[layers.selected];
+    return layer?.kind === 'paint' && result ? { strokes: layer.strokes, set: (strokes) => { layer.strokes = strokes; drawOptions(); touched(); } } : null;
+  });
+  layers.brush = brush;
+  const engine = engineCard('lama', 'Removing objects needs an AI model', 'Until it is there, the preview only continues the colours around the object.',
+    () => options.layers.some((layer) => layer.method === 'remove'), () => preview());
   const arranging = () => tab === 'layers'; // shows the picture without borders, so that the handles fit
 
   // Preview -------------------------------------------------------------
@@ -81,6 +100,7 @@ export function show(root, section, open, wanted) {
     if (shown && picture.src !== shown.url) picture.src = shown.url;
     crop.draw();
     handles.draw(arranging() && result?.boxes && side === 'result' ? result.boxes : []);
+    brush.draw();
     note.hidden = Boolean(shown);
     note.textContent = problem || 'Creating preview…';
     facts.textContent = shown ? `${shown.width} × ${shown.height} · ${shown.format.toUpperCase()}${shown.size === undefined ? '' : ` · ${size(shown.size)}`}` : '';
@@ -109,7 +129,7 @@ export function show(root, section, open, wanted) {
         }
         const mode = tab;
         const tried = await (arranging() ? call('image_stage', path, wanted) : call('trial', OPERATION, path, wanted));
-        if (selected === path && !again && mode === tab) { result = tried; problem = ''; }
+        if (selected === path && !again && mode === tab) { result = tried; problem = ''; brush.settled(); }
       } catch (error) {
         if (selected === path && !again) { result = null; problem = error.message; }
       }
@@ -144,6 +164,7 @@ export function show(root, section, open, wanted) {
   }
 
   function drawOptions() {
+    engine.draw();
     const count = images().length;
     if (arranging()) {
       panel.replaceChildren(...[...layerPanel(layers, (redraw) => { if (redraw) drawOptions(); touched(); }),
@@ -159,10 +180,11 @@ export function show(root, section, open, wanted) {
       ['jpg', 'bmp'].includes(options.format) && colorField('Colour behind transparent areas', options, 'background', set),
       options.format === 'ico' && hint('All usual sizes up to 256 pixels in one file. Transparent borders make the picture square.'),
       options.format === 'heic' && hint('Many programs outside of phones cannot open HEIC. JPG or WebP are safer for sharing.'),
+      options.format === 'jxl' && hint('Only few programs can open JPEG XL so far. A quality of 100% is without any loss.'),
       original?.format === 'svg' && hint('This is a drawing without fixed pixels. It stays sharp in every size you choose below.'),
       RAW.includes(original?.format) && hint('RAW photo, developed with the white balance of the camera.'),
       ...editGroups(options, set, crop),
-      ...effectGroups(options, set, state.defaults[OPERATION]).flat(),
+      ...effectGroups(options, set, state.defaults[OPERATION], protect).flat(),
       checkbox('Keep metadata (camera, date, location)', options.metadata, (value) => set('metadata', value)),
       button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true),
     ].filter(Boolean));
@@ -201,7 +223,7 @@ export function show(root, section, open, wanted) {
     h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
       h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
         h('div', { class: 'flex items-center justify-between gap-gutter-md' }, sides, facts),
-        h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, note),
+        h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, brush.layer, note),
         saved),
       h('div', { class: 'card p-gutter-md' }, list)),
     panel);
@@ -218,6 +240,7 @@ export function show(root, section, open, wanted) {
       result = null;
       problem = '';
       if (crop.active) crop.toggle(false);
+      protect.active = false;
       draw();
       if (!VIEWS[tab] && images().length) choose(selected);
     }));
@@ -240,8 +263,8 @@ export function show(root, section, open, wanted) {
     else choose(files.some((file) => file.path === selected) ? selected : files[0].path);
   }
 
-  root.append(title, body);
+  root.append(title, engine.element, body);
   draw();
   const stop = listen((what) => { if (what === 'files') draw(); });
-  return () => { alive = false; clearTimeout(timer); leave(); stop(); };
+  return () => { alive = false; clearTimeout(timer); leave(); stop(); engine.stop(); };
 }

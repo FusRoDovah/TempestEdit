@@ -6,6 +6,7 @@ import io
 import math
 import re
 import zipfile
+from functools import lru_cache
 from itertools import chain
 from pathlib import Path
 from typing import Any, Callable, Iterator
@@ -26,7 +27,7 @@ TARGETS = {"gif": "GIF", "webp": "WebP", "apng": "APNG", "avif": "AVIF", "mp4": 
 WITH_QUALITY = {"webp", "avif", "mp4", "webm", "mov", "jpg-zip", "webp-zip", "avif-zip", "webp-sheet", "jpg-sheet"}
 OPAQUE = {"mp4", "mov", "jpg-zip", "bmp-zip", "jpg-sheet", "c-array"}
 GIFS = {"gif", "doorbell"}
-DITHERS = {"floyd": "Floyd-Steinberg", "none": "None", "bayer2": "Ordered 2 × 2", "bayer3": "Ordered 3 × 3",
+DITHERS = {"floyd": "Floyd-Steinberg", "riemersma": "Riemersma", "none": "None", "bayer2": "Ordered 2 × 2", "bayer3": "Ordered 3 × 3",
            "bayer4": "Ordered 4 × 4", "bayer8": "Ordered 8 × 8", "dots4": "Halftone 4 × 4", "dots6": "Halftone 6 × 6",
            "dots8": "Halftone 8 × 8", "circle5": "Circles 5 × 5", "circle6": "Circles 6 × 6", "circle7": "Circles 7 × 7",
            "checks": "Checks"}
@@ -35,6 +36,7 @@ BIT_ORDERS = ("horizontal", "vertical", "xbm")
 STICKER_SIDE, STICKER_BYTES = 512, 500_000
 DOORBELL_SIDE, DOORBELL_BYTES = 240, 1_000_000
 _MAX_ARRAY = 8_000_000
+_TILE, _MEMORY = 64, 16  # for Riemersma dithering: side of the tiles, errors that are remembered
 
 Step = Callable[[float], None]
 
@@ -129,6 +131,83 @@ def _spread(image: Image.Image, pattern: np.ndarray, strength: float) -> Image.I
     return Image.fromarray(np.clip(data + (added[..., None] if data.ndim == 3 else added), 0, 255).astype(np.uint8))
 
 
+@lru_cache(maxsize=1)
+def _curve() -> tuple[np.ndarray, np.ndarray]:
+    """A Hilbert curve: a way through a square tile that always goes on to a neighbour."""
+    steps = np.arange(_TILE * _TILE)
+    x, y = np.zeros_like(steps), np.zeros_like(steps)
+    side = 1
+    while side < _TILE:
+        right, up = 1 & (steps // 2), 1 & (steps ^ (steps // 2))
+        flip = (up == 0) & (right == 1)
+        x, y = np.where(flip, side - 1 - x, x), np.where(flip, side - 1 - y, y)
+        x, y = np.where(up == 0, y, x), np.where(up == 0, x, y)
+        x, y, steps = x + side * right, y + side * up, steps // 4
+        side *= 2
+    return x, y
+
+
+def _turned(tiles: np.ndarray, turn: int, back: bool = False) -> np.ndarray:
+    """One of the eight ways to lay a square tile."""
+    if back:
+        tiles = np.rot90(tiles, -(turn % 4))
+        return tiles[::-1] if turn >= 4 else tiles
+    return np.rot90(tiles[::-1] if turn >= 4 else tiles, turn % 4)
+
+
+def _riemersma(data: np.ndarray, colors: np.ndarray, nearest: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
+    """Spreads the errors along a curve, so there are no rows or patterns. Gives the number of the colour
+    for every pixel of `data` (height, width, channels). All tiles of the picture are walked at the same time."""
+    height, width, channels = data.shape
+    down, across = -height % _TILE, -width % _TILE
+    tiles = np.pad(data, ((0, down), (0, across), (0, 0)), "edge")
+    rows, columns = tiles.shape[0] // _TILE, tiles.shape[1] // _TILE
+    tiles = tiles.reshape(rows, _TILE, columns, _TILE, channels).transpose(1, 3, 0, 2, 4).reshape(_TILE, _TILE, -1, channels)
+    # Every tile is turned or mirrored at random. Otherwise even areas would show the same pattern again and again.
+    chance = np.random.default_rng(1)
+    turns = chance.integers(0, 8, rows * columns)
+    for turn in range(1, 8):
+        tiles[:, :, turns == turn] = _turned(tiles[:, :, turns == turn], turn)
+    result = np.zeros((_TILE, _TILE, rows * columns), np.uint8)
+    weights = (1 / _MEMORY) ** (np.arange(_MEMORY)[::-1] / (_MEMORY - 1))  # the newest error counts most
+    errors = chance.uniform(-8, 8, (_MEMORY, rows * columns, channels)).astype(np.float32)
+    for step, (x, y) in enumerate(zip(*_curve())):
+        order = np.roll(weights, step % _MEMORY).astype(np.float32)
+        here = tiles[y, x]
+        wanted = np.clip(here + np.einsum("e,etc->tc", order, errors), 0, 255)
+        chosen = nearest(wanted)
+        result[y, x] = chosen
+        errors[step % _MEMORY] = here - colors[chosen]
+    for turn in range(1, 8):
+        result[:, :, turns == turn] = _turned(result[:, :, turns == turn], turn, back=True)
+    return result.reshape(_TILE, _TILE, rows, columns).transpose(2, 0, 3, 1).reshape(
+        rows * _TILE, columns * _TILE)[:height, :width]
+
+
+def _along_curve(image: Image.Image, palette: Image.Image, table: list[int]) -> Image.Image:
+    """`image` in the colours of a palette."""
+    # The nearest colour for all colours in steps of 4
+    levels = np.arange(64, dtype=np.uint8) * 4 + 2
+    cube = np.stack(np.meshgrid(levels, levels, levels, indexing="ij"), axis=-1).reshape(512, 512, 3)
+    known = np.asarray(Image.fromarray(cube).quantize(palette=palette, dither=Image.Dither.NONE)).reshape(64, 64, 64)
+
+    def nearest(wanted: np.ndarray) -> np.ndarray:
+        red, green, blue = (wanted.astype(np.uint8) >> 2).T
+        return known[red, green, blue]
+
+    colors = np.array(table, np.float32).reshape(-1, 3)
+    result = Image.fromarray(_riemersma(np.asarray(image, np.float32), colors, nearest), "P")
+    result.putpalette(table)
+    return result
+
+
+def _greys(image: Image.Image, count: int) -> np.ndarray:
+    """A grey picture in `count` evenly spread shades."""
+    factor = 255 / (count - 1)
+    return _riemersma(np.asarray(image, np.float32)[..., None], (np.arange(count, dtype=np.float32) * factor)[:, None],
+                      lambda wanted: np.round(wanted[:, 0] / factor).astype(np.uint8))
+
+
 def _palette(rendered: Rendered, colors: int) -> Image.Image:
     """One palette for all frames. Changing palettes would make every frame a full picture."""
     count = min(24, len(rendered.files))
@@ -179,7 +258,7 @@ def _gif_frames(rendered: Rendered, options: dict[str, Any], step: Step) -> Iter
     palette = None if own else _palette(rendered, clear)
     table = [] if palette is None else _table(palette, clear)
     method = Image.Dither.FLOYDSTEINBERG if options["dither"] == "floyd" else Image.Dither.NONE
-    pattern = None if options["dither"] in ("floyd", "none") else _pattern(options["dither"])
+    pattern = None if options["dither"] in ("floyd", "none", "riemersma") else _pattern(options["dither"])
     strength = _distance(table[:-3])
     tolerance = round(options["lossy"] * 0.5)
     shown: tuple[Image.Image, Image.Image] | None = None  # original colours, palette colours
@@ -191,7 +270,10 @@ def _gif_frames(rendered: Rendered, options: dict[str, Any], step: Step) -> Iter
             table = _table(palette, clear)
             strength = _distance(table[:-3])
         ready = colors if pattern is None else _spread(colors, pattern, strength)
-        frame = ready.quantize(palette=palette, dither=method)
+        if options["dither"] == "riemersma":
+            frame = _along_curve(colors, palette, table)
+        else:
+            frame = ready.quantize(palette=palette, dither=method)
         if shown and not own:
             parts = ImageChops.difference(colors, shown[0]).split()
             change = ImageChops.lighter(ImageChops.lighter(parts[0], parts[1]), parts[2])
@@ -357,14 +439,16 @@ def _packed(image: Image.Image, options: dict[str, Any]) -> bytes:
         return ((data[..., 0] >> 3 << 11) | (data[..., 1] >> 2 << 5) | (data[..., 2] >> 3)).astype(">u2").tobytes()
     grey = image.convert("L")
     if mode == "gray":
-        if dither not in ("none", "floyd"):
+        if dither not in ("none", "floyd", "riemersma"):
             grey = _spread(grey, _pattern(dither), 17)
-        data = np.round(np.asarray(grey, dtype=np.float32) / 17).astype(np.uint8)
+        data = _greys(grey, 16) if dither == "riemersma" else np.round(np.asarray(grey, dtype=np.float32) / 17).astype(np.uint8)
         data = np.pad(data, ((0, 0), (0, data.shape[1] % 2)))
         return (data[:, ::2] << 4 | data[:, 1::2]).tobytes()
     moved = grey.point(lambda value: min(255, max(0, value + 128 - round(options["threshold"] * 2.56))))
     if dither == "floyd":
         data = np.asarray(moved.convert("1"))
+    elif dither == "riemersma":
+        data = _greys(moved, 2) == 1
     else:
         data = np.asarray(moved if dither == "none" else _spread(moved, _pattern(dither), 255)) >= 128
     if options["bit_order"] == "vertical":  # bytes stand upright, in strips of eight rows

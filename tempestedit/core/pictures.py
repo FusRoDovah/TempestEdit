@@ -1,4 +1,4 @@
-"""Pictures Pillow cannot open itself: photos from phones (HEIC), RAW files of cameras, and drawings (SVG)."""
+"""Pictures Pillow cannot open itself: photos from phones (HEIC), JPEG XL, RAW files of cameras, and drawings (SVG)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import unquote
 
 import pillow_heif
+import pillow_jxl  # noqa: F401  (adds JPEG XL to Pillow)
 from lxml import etree
 from PIL import Image, TiffImagePlugin
 

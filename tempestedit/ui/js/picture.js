@@ -26,3 +26,14 @@ export function hsl(red, green, blue) {
   const turn = !range ? 0 : most === r ? ((g - b) / range + 6) % 6 : most === g ? (b - r) / range + 2 : (r - g) / range + 4;
   return `hsl(${Math.round(turn * 60) % 360}, ${Math.round(strength * 100)}%, ${Math.round(light * 100)}%)`;
 }
+
+const near = (value) => Math.min(1.2, Math.max(-0.2, value));
+const short = (value) => Math.round(value * 10_000) / 10_000;
+
+/** Add a place to a stroke, unless it is almost where the last one was. */
+export function follow(stroke, x, y, least = 0.003) {
+  const [lastX, lastY] = stroke.slice(-2);
+  if (stroke.length > 1 && Math.hypot(x - lastX, y - lastY) < least) return false;
+  stroke.push(short(near(x)), short(near(y)));
+  return true;
+}

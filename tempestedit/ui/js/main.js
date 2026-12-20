@@ -15,11 +15,12 @@ import * as home from './pages/home.js';
 import * as image from './pages/image.js';
 import * as pdf from './pages/pdf.js';
 import * as planned from './pages/planned.js';
+import * as record from './pages/record.js';
 import * as settings from './pages/settings.js';
 import * as video from './pages/video.js';
 import { addFiles, changed, listen, state } from './state.js';
 
-const PAGES = { home, image, gif, pdf, video, audio, document: documentPage, ebook, archive, convert, batch, history: historyPage, settings };
+const PAGES = { home, image, gif, pdf, video, audio, document: documentPage, ebook, archive, record, convert, batch, history: historyPage, settings };
 const $ = (id) => document.getElementById(id);
 let current = null;
 let leave = () => {};
@@ -86,7 +87,12 @@ async function poll() {
       changed('jobs');
     }
     for (const event of events) {
-      if (event.kind === 'files') {
+      if (event.kind === 'recorded') {
+        addFiles(event);
+        state.recording = event.files[0];
+        if (current === 'record') { leave(); current = null; }
+        open('record');
+      } else if (event.kind === 'files') {
         addFiles(event);
         // Files dropped on a page that has no use for them are sorted on the start page.
         if (event.page && PAGES[event.page]) open(event.page);

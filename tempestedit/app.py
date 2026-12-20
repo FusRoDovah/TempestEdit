@@ -19,7 +19,7 @@ from tempestedit.core.errors import describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import JobEngine
 from tempestedit.core.settings import SettingsStore
-from tempestedit.system import calibre, explorer, office, sevenzip, single_instance
+from tempestedit.system import calibre, explorer, inpaint, office, sevenzip, single_instance
 
 log = logging.getLogger("tempestedit")
 
@@ -100,6 +100,7 @@ class Desk:
 
     def close(self) -> None:
         self._closing.set()
+        self.bridge._recorder.close()
         self.engine.shutdown()
 
 
@@ -137,6 +138,7 @@ def main() -> None:
     media.stop_all()
     office.stop_all()
     calibre.stop_all()
+    inpaint.installer.close()
     sevenzip.stop_all()
     paths.clear_folder(paths.temp_dir())
     watcher.join(3)

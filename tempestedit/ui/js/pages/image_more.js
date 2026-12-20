@@ -8,8 +8,8 @@ import { hsl, tiles } from '../picture.js';
 import { removeFiles } from '../state.js';
 
 const FORMATS = [['png', 'PNG (lossless)'], ['jpg', 'JPG (compatible)'], ['webp', 'WebP (small, modern)'], ['avif', 'AVIF (smallest, slower)'],
-  ['heic', 'HEIC (iPhone, small)'], ['tiff', 'TIFF (lossless)'], ['bmp', 'BMP (uncompressed)']];
-const LOSSY = ['webp', 'jpg', 'avif', 'heic'];
+  ['heic', 'HEIC (iPhone, small)'], ['jxl', 'JPEG XL (small, new)'], ['tiff', 'TIFF (lossless)'], ['bmp', 'BMP (uncompressed)']];
+const LOSSY = ['webp', 'jpg', 'avif', 'heic', 'jxl'];
 const SHOWN = 200;
 
 // Kept while the program runs, so switching pages loses nothing.

@@ -39,6 +39,8 @@ _MAGIC: tuple[tuple[int, bytes, str, str], ...] = (
     (0, b"\x89PNG\r\n\x1a\n", "png", IMAGE),
     (0, b"\xff\xd8\xff", "jpg", IMAGE),
     (0, b"GIF8", "gif", IMAGE),
+    (0, b"\xff\x0a", "jxl", IMAGE),
+    (0, b"\0\0\0\x0cJXL \r\n\x87\n", "jxl", IMAGE),
     (0, b"II*\x00", "tiff", IMAGE),
     (0, b"MM\x00*", "tiff", IMAGE),
     (0, b"\x00\x00\x01\x00", "ico", IMAGE),
@@ -234,13 +236,58 @@ def _png_frames(file: BinaryIO) -> bool:
     return False
 
 
+def _jxl_frames(file: BinaryIO) -> bool:
+    """Read the first bits of a JPEG XL picture: its size, then what else there is."""
+    file.seek(0)
+    head = file.read(4096)
+    if head[:2] != b"\xff\x0a":  # packed into boxes
+        start = 0
+        while head[start + 4:start + 8] not in (b"jxlc", b"jxlp"):
+            length = int.from_bytes(head[start:start + 4], "big")
+            if length < 8 or start + length >= len(head):
+                # Metadata can be large and come first.
+                file.seek(start + length if length >= 8 else 1 << 62)
+                head, start = file.read(4096), 0
+                if len(head) < 12 or length < 8:
+                    return False
+                continue
+            start += length
+        head = head[start + (12 if head[start + 4:start + 8] == b"jxlp" else 8):]
+    bits, place = int.from_bytes(head[2:40], "little"), 0
+
+    def read(count: int) -> int:
+        nonlocal place
+        value = bits >> place & (1 << count) - 1
+        place += count
+        return value
+
+    def size() -> None:
+        small = read(1)
+
+        def side() -> None:
+            read(5 if small else (9, 13, 18, 30)[read(2)])
+        side()
+        if not read(3):
+            side()
+
+    size()
+    if read(1) or not read(1):  # everything, or at least these entries, as usual
+        return False
+    read(3)
+    if read(1):
+        size()
+    return not read(1) and bool(read(1))
+
+
 def _is_animated(path: Path, fmt: str) -> bool:
-    if fmt not in ("gif", "png", "webp", "avif"):
+    if fmt not in ("gif", "png", "webp", "avif", "jxl"):
         return False
     with path.open("rb") as file:
         try:
             if fmt == "gif":
                 return _gif_frames(file)
+            if fmt == "jxl":
+                return _jxl_frames(file)
             if fmt == "png":
                 return _png_frames(file)
             head = file.read(32)
