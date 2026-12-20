@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +10,7 @@ from pikepdf import Pdf
 from PIL import Image
 
 from tempestedit.core import pdf as pdfs
-from tempestedit.core.detect import IMAGE, PDF, FileInfo, detect
+from tempestedit.core.detect import IMAGE, PDF, RAW, FileInfo, detect
 from tempestedit.core.errors import ProcessingError
 from tempestedit.operations import edits
 from tempestedit.operations.base import Context, Operation
@@ -18,6 +19,7 @@ from tempestedit.operations.image_convert import READABLE, open_image, to_rgb
 BLANK = -1
 _MAX_PARTS = 2000
 _ORIENTATION = 0x0112
+DRAWING = 2500  # pixels of an SVG file on a page
 
 
 def is_image(info: FileInfo) -> bool:
@@ -33,6 +35,15 @@ def untouched_jpeg(info: FileInfo) -> bytes | None:
                 or image.getexif().get(_ORIENTATION, 1) != 1:
             return None
     return info.path.read_bytes()
+
+
+def photo_data(info: FileInfo, image: Image.Image) -> bytes | None:
+    """JPEG data for a PDF. Photos that are no JPEG files would make it huge otherwise."""
+    if (info.format == "heic" or info.format in RAW) and image.mode == "RGB":
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=93, subsampling=0)
+        return buffer.getvalue()
+    return untouched_jpeg(info)
 
 
 def _safe_name(text: str) -> str:
@@ -116,9 +127,8 @@ class PdfBuild(Operation):
                     elif sources[number].kind == PDF:
                         result.add(document(number), sources[number].path.stem, second, third)
                     else:
-                        result.image(to_rgb(open_image(sources[number])),
-                                     untouched_jpeg(sources[number]),
-                                     options["image_page"], third)
+                        picture = to_rgb(open_image(sources[number], DRAWING))
+                        result.image(picture, photo_data(sources[number], picture), options["image_page"], third)
                 context.step(0.9)
                 result.finish(target, options["bookmarks"])
         finally:

@@ -3,35 +3,43 @@
 from __future__ import annotations
 
 import io
+import math
 from pathlib import Path
 from typing import Any
 
+import numpy
 from PIL import Image, ImageCms, ImageOps
 
-from tempestedit.core.detect import IMAGE, FileInfo
+from tempestedit.core import pictures
+from tempestedit.core.detect import IMAGE, RAW, FileInfo
 from tempestedit.core.errors import ProcessingError
 from tempestedit.operations import edits, effects
 from tempestedit.operations.base import Context, Operation
 
 Image.MAX_IMAGE_PIXELS = 125_000_000  # Pillow refuses files above twice this size
 
-READABLE = {"png", "jpg", "webp", "bmp", "tiff", "avif", "ico", "gif"}
+READABLE = {"png", "jpg", "webp", "bmp", "tiff", "avif", "ico", "gif", "heic", "svg", *RAW}
 TARGETS = {"webp": "WEBP", "png": "PNG", "jpg": "JPEG", "avif": "AVIF", "tiff": "TIFF",
-           "bmp": "BMP"}
-LOSSY = {"webp", "jpg", "avif"}
+           "bmp": "BMP", "heic": "HEIF", "ico": "ICO"}
+LOSSY = {"webp", "jpg", "avif", "heic"}
+# The HEIC encoder counts differently: the second row looks like a JPG with the first (measured with photos).
+_HEIC_QUALITY = (1, 30, 60, 85, 95, 100), (5, 31, 43, 54, 62, 80)
+_ICONS = (16, 24, 32, 48, 64, 128, 256)
 _OPAQUE = {"jpg", "bmp"}
 _MAX_SIDE = {"webp": 16_383, "jpg": 65_500}
 _COPYABLE = {"1", "L", "LA", "P", "RGB", "RGBA", "I;16"}  # PNG and TIFF store these unchanged
 
 
-def open_image(info: FileInfo) -> Image.Image:
-    """Open a still image, upright as the camera meant it."""
+def open_image(info: FileInfo, side: int = 0) -> Image.Image:
+    """Open a still image, upright as the camera meant it. Drawings get at least `side` pixels."""
     if info.format not in READABLE:
         raise ProcessingError(f"{info.format.upper()} files are not supported here")
     try:
+        if info.format == "svg" or info.format in RAW:
+            return pictures.read(info.path, info.format, side)
         with Image.open(info.path) as image:
-            # Phones store extra views next to the photo (MPO); the first one is the photo.
-            if getattr(image, "is_animated", False) and image.format != "MPO":
+            # Phones store extra views next to the photo (MPO, HEIF); the one that is open is the photo.
+            if getattr(image, "is_animated", False) and image.format not in ("MPO", "HEIF"):
                 raise ProcessingError("This file has several frames or pages. Only still images "
                                       "are supported so far")
             return ImageOps.exif_transpose(image)
@@ -119,8 +127,16 @@ def encode(image: Image.Image, source: Image.Image, options: dict[str, Any], tar
         if source.info.get("dpi") and fmt in ("png", "jpg", "tiff", "bmp"):
             extra["dpi"] = source.info["dpi"]
     if fmt in LOSSY:
-        extra["quality"] = options["quality"]
-    if fmt == "jpg":
+        quality = options["quality"]
+        extra["quality"] = round(float(numpy.interp(quality, *_HEIC_QUALITY))) if fmt == "heic" else quality
+    if fmt == "ico":
+        # Icons are square and contain several sizes
+        icon = ImageOps.contain(image, (256, 256)) if max(image.size) > 256 else image
+        longest = max(icon.size)
+        image = Image.new("RGBA", (longest, longest))
+        image.paste(icon, ((longest - icon.width) // 2, (longest - icon.height) // 2))
+        extra = {"sizes": [(size, size) for size in {*_ICONS, longest} if size <= longest]}
+    elif fmt == "jpg":
         extra.update(optimize=True, progressive=True)
     elif fmt == "webp":
         extra["method"] = 5
@@ -129,6 +145,22 @@ def encode(image: Image.Image, source: Image.Image, options: dict[str, Any], tar
     elif fmt == "tiff":
         extra["compression"] = "tiff_adobe_deflate"
     image.save(target, TARGETS[fmt], **extra)
+
+
+def _enlarged(info: FileInfo, drawing: Image.Image, options: dict[str, Any]) -> tuple[Image.Image, dict[str, Any]]:
+    """Draw an SVG in the size that is wanted in the end, so that it stays sharp."""
+    size = edits.turn(drawing, options).size
+    wanted = edits.target_size(size, options)
+    factor = max(wanted[0] / size[0], wanted[1] / size[1])
+    if options["resize"] == "none" and options["format"] == "ico":
+        factor = 256 / max(size)
+    if factor <= 1:
+        return drawing, options
+    if options["resize"] != "none":
+        options = {**options, "resize": "exact", "width": wanted[0], "height": wanted[1]}
+    larger = open_image(info, math.ceil(max(drawing.size) * factor))
+    larger.info["dpi"] = drawing.info["dpi"]
+    return larger, options
 
 
 class ImageConvert(Operation):
@@ -162,6 +194,8 @@ class ImageConvert(Operation):
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
         context.step(0.05)
         source = open_image(info)
+        if info.format == "svg":
+            source, options = _enlarged(info, source, options)
         context.step(0.3)
         result = render(source, options, context)
         context.step(0.6)

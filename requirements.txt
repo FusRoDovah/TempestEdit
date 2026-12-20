@@ -3,6 +3,9 @@ pywebview==6.2.1
 pikepdf>=10.18
 pypdfium2>=5.15
 numpy>=2.3
+pillow-heif>=1.9
+rawpy>=0.28
+resvg-py>=0.5
 beautifulsoup4>=4.13
 lxml>=6.0
 markdown-it-py>=4.0

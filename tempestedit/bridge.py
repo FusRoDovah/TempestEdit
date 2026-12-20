@@ -28,7 +28,7 @@ MAX_IMPORT = 5000
 MAX_LISTED = 30_000
 _ENGINES = {"office": office, "calibre": calibre}
 _TYPES = {
-    "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif)",),
+    "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif;*.heic;*.heif;*.svg)", "All files (*.*)"),
     "audio": ("Sound and video (*.mp3;*.wav;*.flac;*.ogg;*.opus;*.m4a;*.aac;*.wma;*.aiff;*.mp4;*.mkv;"
               "*.mov;*.webm)", "All files (*.*)"),
     "font": ("Fonts (*.ttf;*.otf;*.ttc)",),

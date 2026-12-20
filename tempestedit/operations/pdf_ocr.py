@@ -17,7 +17,7 @@ from tempestedit.core.pdf_draw import Drawing, Fonts, Sheet
 from tempestedit.operations import edits
 from tempestedit.operations.base import Context, Operation
 from tempestedit.operations.image_convert import open_image, to_rgb
-from tempestedit.operations.pdf_pages import is_image, untouched_jpeg
+from tempestedit.operations.pdf_pages import DRAWING, is_image, photo_data
 from tempestedit.system import ocr
 
 ENOUGH = 30  # letters of a page that already has text. Scans often have a stamped page number
@@ -144,7 +144,7 @@ class PdfOcr(Operation):
 
     @staticmethod
     def _picture(info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
-        image = to_rgb(open_image(info))
+        image = to_rgb(open_image(info, DRAWING))
         page = recognise(smaller(image), options["language"], options["turn"])
         context.step(0.6)
         target = folder / f"result.{options['format']}"
@@ -153,7 +153,7 @@ class PdfOcr(Operation):
         if not page.found.lines:
             raise ProcessingError("No text was recognised in this picture")
         with pdfs.Assembly() as result:
-            result.image(image, untouched_jpeg(info), "image")
+            result.image(image, photo_data(info, image), "image")
             fonts = Fonts(result.pdf, strict=False)
             add_layer(result.pdf, 0, page, fonts)
             fonts.finish()

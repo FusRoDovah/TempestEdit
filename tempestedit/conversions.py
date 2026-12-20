@@ -25,6 +25,8 @@ _DOCUMENT, _BOOK, _SUBTITLES, _ARCHIVE = "Document", "Ebook", "Subtitles", "Arch
 CATALOG = {
     "png": Target(_PICTURE, "PNG"), "jpg": Target(_PICTURE, "JPG", "picture"), "webp": Target(_PICTURE, "WebP", "picture"),
     "avif": Target(_PICTURE, "AVIF", "picture"), "tiff": Target(_PICTURE, "TIFF"), "bmp": Target(_PICTURE, "BMP"),
+    "heic": Target(_PICTURE, "HEIC", "picture", "The format of iPhone photos. Small, but many programs cannot open it."),
+    "ico": Target(_PICTURE, "ICO", "", "An icon for Windows with all usual sizes up to 256 pixels."),
     "gif": Target(_MOVING, "GIF", "animation"), "webp-moving": Target(_MOVING, "WebP", "animation"),
     "apng": Target(_MOVING, "APNG", "animation"), "avif-moving": Target(_MOVING, "AVIF", "animation"),
     "frames": Target(_MOVING, "Frames (PNG)", "", "Every frame becomes a picture. They are packed into a ZIP file."),
@@ -48,7 +50,7 @@ CATALOG = {
     **{name: Target(_ARCHIVE, name.upper(), "" if name == "tar" else "archive") for name in archives.TARGETS},
 }
 _MOVING_FORMATS = {"gif": "gif", "webp-moving": "webp", "apng": "apng", "avif-moving": "avif", "frames": "png-zip"}
-_PICTURE_FORMATS = ("png", "jpg", "webp", "avif", "tiff", "bmp")
+_PICTURE_FORMATS = ("png", "jpg", "webp", "avif", "tiff", "bmp", "heic", "ico")
 _VIDEOS = tuple(name for name, target in CATALOG.items() if target.group == _VIDEO)
 _SOUNDS = tuple(name for name, target in CATALOG.items() if target.group == _AUDIO and name != "sound")
 _PAGES = ("png", "jpg", "tiff")

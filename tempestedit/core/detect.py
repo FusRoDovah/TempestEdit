@@ -25,11 +25,13 @@ TARS = tuple(f"tar.{name}" for name in SINGLE)
 # Different spellings of the same format.
 ALIASES = {"jpeg": "jpg", "jpe": "jpg", "jfif": "jpg", "tif": "tiff", "heif": "heic",
            "htm": "html", "markdown": "md", "mpg": "mpeg", "m2ts": "ts", "aif": "aiff",
-           "oga": "ogg", "azw": "azw3",
+           "svgz": "svg", "hif": "heic", "oga": "ogg", "azw": "azw3",
            "tsv": "csv", "docm": "docx", "xlsm": "xlsx", "pptm": "pptx", "dot": "doc", "xlt": "xls",
            "pot": "ppt", "pps": "ppt", "text": "txt", "xhtml": "html"}
 
-_RAW = {"dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf", "pef", "srw"}
+# RAW photos of cameras
+RAW = frozenset(("dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "sr2", "srf", "orf", "rw2", "raf", "pef", "srw", "erf",
+                 "kdc", "dcr", "mrw", "mef", "mos", "iiq", "3fr", "fff", "rwl", "x3f"))
 _TEXT = {"txt": DOCUMENT, "md": DOCUMENT, "html": DOCUMENT, "csv": DOCUMENT, "fb2": EBOOK,
          "srt": SUBTITLE, "ass": SUBTITLE, "ssa": SUBTITLE, "vtt": SUBTITLE, "sub": SUBTITLE}
 
@@ -60,7 +62,7 @@ _MAGIC: tuple[tuple[int, bytes, str, str], ...] = (
     (257, b"ustar", "tar", ARCHIVE),
 )
 _BRANDS = {b"avif": ("avif", IMAGE), b"avis": ("avif", IMAGE), b"heic": ("heic", IMAGE),
-           b"heix": ("heic", IMAGE), b"hevc": ("heic", IMAGE), b"mif1": ("heic", IMAGE),
+           b"heix": ("heic", IMAGE), b"heim": ("heic", IMAGE), b"heis": ("heic", IMAGE), b"hevc": ("heic", IMAGE), b"mif1": ("heic", IMAGE),
            b"msf1": ("heic", IMAGE), b"M4A ": ("m4a", AUDIO), b"M4B ": ("m4a", AUDIO),
            b"M4V ": ("m4v", VIDEO), b"qt  ": ("mov", VIDEO)}
 
@@ -137,6 +139,9 @@ def _identify(path: Path) -> tuple[str, str]:
     if head[4:8] == b"ftyp":
         if named == "cr3":
             return named, IMAGE
+        if head[8:12] in (b"mif1", b"msf1"):  # says nothing about the compression
+            others = head[16:int.from_bytes(head[:4], "big")]
+            return ("avif" if b"avif" in others or b"avis" in others else "heic"), IMAGE
         return _BRANDS.get(head[8:12], ("mp4", VIDEO))
     if head[:4] == b"\x1a\x45\xdf\xa3":
         return ("webm" if b"webm" in head[:64] else "mkv"), VIDEO
@@ -155,8 +160,10 @@ def _identify(path: Path) -> tuple[str, str]:
         with path.open("rb") as file:
             file.seek(start)
             return ("azw3" if file.read(4) == b"\0\0\0\x08" else "mobi"), EBOOK
-    if named in _RAW:
+    if named in RAW:
         return named, IMAGE  # most RAW formats look like TIFF from the outside
+    if named == "svg" and head[:2] == b"\x1f\x8b":
+        return "svg", IMAGE
     if head[:2] == b"BM" and head[6:10] == bytes(4):
         return "bmp", IMAGE
     for offset, magic, fmt, kind in _MAGIC:
@@ -177,7 +184,7 @@ def _identify(path: Path) -> tuple[str, str]:
             if file.read(5) in (b"CD001", b"BEA01"):
                 return "iso", ARCHIVE
     if b"\x00" not in head or head[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        if b"<svg" in head.lower() and named not in ("html", "md"):
+        if named == "svg" or (b"<svg" in head.lower() and named not in ("html", "md")):
             return "svg", IMAGE
         if named in _TEXT:
             return named, _TEXT[named]

@@ -5,7 +5,8 @@ export const SECTIONS = [
   { id: 'home', title: 'Home', icon: 'apps' },
   { id: 'image', title: 'Image Tools', icon: 'image', tools: [
     ['Resize Image', 'Exact pixels, percent or maximum size', 'photo_size_select_large'],
-    ['Convert Image', 'PNG, JPG, WebP, AVIF, TIFF, BMP', 'transform'],
+    ['Convert Image', 'PNG, JPG, WebP, AVIF, HEIC, TIFF, BMP, ICO', 'transform'],
+    ['Open RAW, HEIC & SVG', 'Photos of cameras and iPhones, and drawings', 'image'],
     ['Crop & Rotate Image', 'Free or fixed shape, flip and turn', 'crop'],
     ['Compress Image', 'Quality, colours and metadata', 'compress'],
   ] },

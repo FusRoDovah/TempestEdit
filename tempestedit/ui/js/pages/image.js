@@ -8,9 +8,12 @@ import { browseFiles, browseFolder, listen, removeFiles, state } from '../state.
 
 const OPERATION = 'image.convert';
 const FORMATS = [['webp', 'WebP (small, modern)'], ['png', 'PNG (lossless)'], ['jpg', 'JPG (compatible)'],
-  ['avif', 'AVIF (smallest, slower)'], ['tiff', 'TIFF (lossless)'], ['bmp', 'BMP (uncompressed)']];
-const LOSSY = ['webp', 'jpg', 'avif'];
+  ['avif', 'AVIF (smallest, slower)'], ['tiff', 'TIFF (lossless)'], ['bmp', 'BMP (uncompressed)'],
+  ['heic', 'HEIC (iPhone, small)'], ['ico', 'ICO (Windows icon)']];
+const LOSSY = ['webp', 'jpg', 'avif', 'heic'];
+const RAW = ['dng', 'cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'sr2', 'srf', 'orf', 'rw2', 'raf', 'pef', 'srw', 'erf', 'kdc', 'dcr', 'mrw', 'mef', 'mos', 'iiq', '3fr', 'fff', 'rwl', 'x3f'];
 const SHOWN = 100;
+const hint = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, text);
 
 let options = null; // kept while the program runs, so switching pages loses nothing
 let selected = null;
@@ -83,6 +86,7 @@ export function show(root) {
           const loaded = await call('picture', path);
           if (selected !== path) { again = true; continue; }
           original = { ...loaded, path };
+          if (alive) drawOptions();
         }
         const tried = await call('trial', OPERATION, path, wanted);
         if (selected === path && !again) { result = tried; problem = ''; }
@@ -126,6 +130,10 @@ export function show(root) {
       LOSSY.includes(options.format) && slider('QUALITY', options, 'quality', [10, 100], set),
       options.format === 'png' && checkbox('Reduce to 256 colours (much smaller)', options.palette, (value) => set('palette', value)),
       ['jpg', 'bmp'].includes(options.format) && colorField('Colour behind transparent areas', options, 'background', set),
+      options.format === 'ico' && hint('All usual sizes up to 256 pixels in one file. Transparent borders make the picture square.'),
+      options.format === 'heic' && hint('Many programs outside of phones cannot open HEIC. JPG or WebP are safer for sharing.'),
+      original?.format === 'svg' && hint('This is a drawing without fixed pixels. It stays sharp in every size you choose below.'),
+      RAW.includes(original?.format) && hint('RAW photo, developed with the white balance of the camera.'),
       ...editGroups(options, set, crop),
       ...effectGroups(options, set, state.defaults[OPERATION]).flat(),
       checkbox('Keep metadata (camera, date, location)', options.metadata, (value) => set('metadata', value)),

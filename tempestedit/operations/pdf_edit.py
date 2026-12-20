@@ -22,7 +22,7 @@ from tempestedit.core.pdf_draw import Box, Drawing, Fonts, Sheet, numbers
 from tempestedit.operations import edits
 from tempestedit.operations.base import Context, Operation
 from tempestedit.operations.image_convert import open_image, to_rgb
-from tempestedit.operations.pdf_pages import is_image, untouched_jpeg
+from tempestedit.operations.pdf_pages import DRAWING, is_image, photo_data
 
 KINDS = ("text", "image", "ink", "shape", "mark", "note", "replace")
 SHAPES = ("rectangle", "ellipse", "line", "arrow")
@@ -112,7 +112,7 @@ def without_white(image: Image.Image) -> Image.Image:
 
 @lru_cache(maxsize=8)
 def _draft(path: str, changed: int, clear: bool) -> Image.Image:
-    image = to_rgb(open_image(detect(Path(path))))
+    image = to_rgb(open_image(detect(Path(path)), _DRAFT))
     image.thumbnail((_DRAFT, _DRAFT))
     return without_white(image) if clear else image
 
@@ -132,7 +132,8 @@ class Pictures:
             if self._small:
                 image, jpeg = _draft(path, info.path.stat().st_mtime_ns, clear), None
             else:
-                image, jpeg = to_rgb(open_image(info)), None if clear else untouched_jpeg(info)
+                image = to_rgb(open_image(info, DRAWING))
+                jpeg = None if clear else photo_data(info, image)
                 image = without_white(image) if clear else image
             self._known[path, clear] = pdfs.image_stream(self._pdf, image, jpeg), image.size
         return self._known[path, clear]

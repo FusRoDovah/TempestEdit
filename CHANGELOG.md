@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.12.0
+
+**New image formats**
+
+- Open and save HEIC, the format of iPhone photos
+- Open RAW photos of most cameras (DNG, CR2, CR3, NEF, ARW, ORF, RW2, RAF, PEF, SRW and others), with the white balance of the
+  camera. Camera, date, settings and location are kept if you want that
+- Open SVG drawings. They are drawn in the size you choose, so they stay sharp however large they get
+- Save Windows icons (ICO) with all usual sizes in one file
+
+All of them also work in File Conversion, GIF & Animation and PDF Tools, and in the Explorer menu.
+
+**Good to know**
+
+- RAW photos are developed automatically. Brightness, contrast and colours can be changed afterwards, but this does not
+  replace a RAW developer like darktable.
+- SVG files only show linked pictures from their own folder. Links to other places on the computer or in the network are ignored.
+- Many programs outside of phones cannot open HEIC. JPG or WebP are safer for sharing.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.11.0
 
 **New: text recognition (OCR)**

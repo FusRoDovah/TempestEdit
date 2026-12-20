@@ -9,8 +9,8 @@ video and audio work.
 ## What works
 
 - Add files or whole folders; the type is recognised by content, not by file name
-- Crop, rotate, resize, colour, label, convert and compress images: PNG, JPG, WebP, AVIF, TIFF and BMP (also reads ICO and
-  still GIF)
+- Crop, rotate, resize, colour, label, convert and compress images: PNG, JPG, WebP, AVIF, HEIC, TIFF, BMP and ICO
+  (also reads RAW photos of most cameras, SVG drawings and still GIF)
 - Filters, pixel art, distortion, borders, round corners, reflections and captions for images and
   animations; remove or replace a background of one colour
 - Create and edit animations frame by frame, see [GIF & Animation](#gif--animation)
@@ -173,7 +173,9 @@ TempestEdit is free software under the [GNU General Public License 3.0](LICENSE)
 Bundled fonts keep their own licenses: Space Grotesk and Space Mono (SIL Open Font License), Ubuntu
 (Ubuntu Font Licence), Material Symbols (Apache License 2.0). PDF files are
 handled by [pikepdf](https://github.com/pikepdf/pikepdf) with qpdf (MPL 2.0, Apache License 2.0) and
-[PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). Text recognition uses Windows itself through
+[PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). HEIC is handled by [pillow-heif](https://github.com/bigcat88/pillow_heif) (BSD) with libheif and libde265 (LGPL)
+and x265 (GPL), RAW photos by [rawpy](https://github.com/letmaik/rawpy) (MIT) with LibRaw (LGPL), and SVG by
+[resvg](https://github.com/linebender/resvg) (MPL 2.0 or MIT and Apache License 2.0). Text recognition uses Windows itself through
 [PyWinRT](https://github.com/pywinrt/pywinrt) (MIT). FFmpeg is downloaded separately and is
 licensed under the GPL 3.0. 7-Zip is licensed under the LGPL, with a restriction for its RAR code. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0),
 and Calibre from its own website (GPL 3.0).
