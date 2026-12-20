@@ -12,7 +12,7 @@ uploaded.
   animations; remove or replace a background of one colour
 - Put texts, logos and pictures on images, hide areas, make collages and grids, and split images into parts
 - Remove objects from images and animations with AI that runs on your computer
-- Record the screen, a window or an area as video or GIF
+- Record the screen, a window or an area as video or GIF, with the sound of the computer and your microphone
 - See, change or remove image metadata without saving the picture again, and pick colours
 - Create and edit animations frame by frame, see [GIF & Animation](#gif--animation)
 - Merge, reorder, turn, duplicate and delete PDF pages, also from several files and with images

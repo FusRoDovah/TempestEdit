@@ -1,4 +1,4 @@
-"""Records the screen, a window or a part of it as a video."""
+"""Records the screen, a window or a part of it as a video, with sound if wanted."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import base64
 import ctypes
 import io
 import logging
+import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -16,9 +18,9 @@ from typing import Any, Callable, NamedTuple
 
 from PIL import Image, ImageGrab
 
-from tempestedit.core import paths
+from tempestedit.core import media, paths
 from tempestedit.core.errors import ProcessingError
-from tempestedit.system import tools
+from tempestedit.system import sound, tools
 from tempestedit.system.processes import NO_WINDOW
 
 log = logging.getLogger(__name__)
@@ -157,10 +159,53 @@ def area_of(options: dict[str, Any]) -> tuple[Box, Box]:
     return Box(left, top, left + width, top + height), screen
 
 
+def _listen_to(options: dict[str, Any], folder: Path) -> list[sound.Track]:
+    """Begin with the wanted sounds. Returns those that work."""
+    tracks: list[sound.Track] = []
+    for kind in (sound.SYSTEM, sound.MICROPHONE):
+        if not options.get(kind):
+            continue
+        track = sound.Track(kind, folder / f"{kind}.pcm")
+        try:
+            track.start()
+            tracks.append(track)
+        except sound.SoundError as exc:
+            log.info("No sound of %s: %s", kind, exc)
+            if kind == sound.MICROPHONE:
+                for other in tracks:
+                    other.stop()
+                raise ProcessingError(
+                    "Windows does not allow TempestEdit to use the microphone. Change this in the privacy settings of Windows" if exc.denied
+                    else "Another program uses the microphone and does not share it" if exc.in_use else "No microphone was found") from None
+    return tracks
+
+
+def video_begin(notes: str, earliest: float, latest: float) -> float:
+    """When FFmpeg took the first picture, in the time of `perf_counter`. It writes it down in the time of the clock."""
+    if found := re.search(r"start: (\d+\.\d+)", notes):
+        begin = float(found[1]) - time.time() + time.perf_counter()
+        if earliest <= begin <= latest:
+            return begin
+    return earliest  # the clock was changed meanwhile
+
+
+def add_sound(video: Path, tracks: list[tuple[Path, float]], target: Path) -> None:
+    """`tracks` are raw sound files, and how many seconds they began before the video."""
+    length = media.inspect(video).duration
+    inputs = ["-i", str(video)]
+    for file, early in tracks:
+        inputs += ["-f", "s16le", "-ar", str(sound.RATE), "-ac", "2", "-ss", f"{max(0.0, early):.4f}", "-i", str(file)]
+    mixed = "".join(f"[{number}:a]" for number in range(1, len(tracks) + 1))
+    mixed += f"amix=inputs={len(tracks)}:normalize=0:duration=longest,alimiter=level=0," if len(tracks) > 1 else ""
+    media.run([*inputs, "-filter_complex", f"{mixed}apad[sound]", "-map", "0:v", "-map", "[sound]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+               "-t", f"{length:.4f}", "-movflags", "+faststart", str(target)])
+
+
 class Recorder:
     """One recording at a time. `on_end(file, problem)` is called when it is finished."""
 
-    def __init__(self, on_end: Callable[[Path | None, str], None]) -> None:
+    def __init__(self, on_end: Callable[[Path | None, str], None], temp: Callable[[], Path] = paths.temp_dir) -> None:
+        self._folder = temp
         self._on_end = on_end
         self._lock = threading.Lock()
         self._process: subprocess.Popen[bytes] | None = None
@@ -174,7 +219,7 @@ class Recorder:
         return self._process is not None
 
     def status(self) -> dict[str, Any]:
-        return {"running": self.running, "seconds": time.monotonic() - self._started if self.running else 0}
+        return {"running": self.running, "seconds": time.perf_counter() - self._started if self.running else 0}
 
     def start(self, options: dict[str, Any], folder: Path) -> None:
         box, _ = area_of(options)
@@ -190,25 +235,40 @@ class Recorder:
         with self._lock:
             if self._process:
                 raise ProcessingError("A recording is running already")
+            work = Path(tempfile.mkdtemp(prefix="recording-", dir=self._temp()))
+            try:
+                tracks = _listen_to(options, work)
+            except ProcessingError:
+                shutil.rmtree(work, ignore_errors=True)
+                raise
             target = paths.claim(folder, time.strftime("Screen %Y-%m-%d %H-%M-%S"), ".mp4")
+            silent = work / "video.mp4" if tracks else target  # the sound is added at the end
             notes = tempfile.TemporaryFile()
             try:
                 self._process = subprocess.Popen(
-                    [program, "-hide_banner", "-loglevel", "warning", "-y", "-f", "gdigrab", "-framerate", str(fps), "-draw_mouse",
+                    [program, "-hide_banner", "-nostats", "-y", "-f", "gdigrab", "-framerate", str(fps), "-draw_mouse",
                      "1" if options.get("mouse", True) else "0", "-offset_x", str(box.left), "-offset_y", str(box.top), "-video_size",
                      f"{box.width}x{box.height}", "-t", str(seconds), "-i", "desktop", "-vf",
                      "scale=out_color_matrix=bt709:out_range=tv", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries",
                      "bt709", "-color_trc", "bt709", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-                     "-movflags", "+faststart", str(target)],
+                     "-movflags", "+faststart", str(silent)],
                     stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=notes, creationflags=NO_WINDOW)
             except OSError:
                 notes.close()
                 target.unlink(missing_ok=True)
+                for track in tracks:
+                    track.stop()
+                shutil.rmtree(work, ignore_errors=True)
                 raise
-            self._started, self._stopping = time.monotonic(), False
-            self._thread = threading.Thread(target=self._wait, args=(self._process, target, notes), daemon=True)
+            self._started, self._stopping = time.perf_counter(), False
+            self._thread = threading.Thread(target=self._wait, args=(self._process, target, notes, work, tracks), daemon=True)
             self._thread.start()
             threading.Thread(target=self._listen, args=(self._process,), daemon=True).start()
+
+    def _temp(self) -> Path:
+        folder = self._folder()
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
 
     def stop(self) -> None:
         with self._lock:
@@ -227,24 +287,41 @@ class Recorder:
         """Finish the recording, because the program ends."""
         self.stop()
         if self._thread:
-            self._thread.join(15)
+            self._thread.join(60)  # the sound has to be added
         if process := self._process:
             process.kill()
 
-    def _wait(self, process: subprocess.Popen[bytes], target: Path, notes: Any) -> None:
+    def _wait(self, process: subprocess.Popen[bytes], target: Path, notes: Any, work: Path,
+              tracks: list[sound.Track]) -> None:
         code = process.wait()
+        for track in tracks:
+            track.stop()
         notes.seek(0)
         said = notes.read().decode("utf-8", "replace")
         notes.close()
-        self._process = None
         if self._listener:
             _user32.PostThreadMessageW(self._listener, _WM_QUIT, 0, 0)
+        problem = ""
+        if tracks and not code:
+            problem = self._finish(work / "video.mp4", tracks, video_begin(said, self._started - 0.5, self._started + 10), target)
+        self._process = None
+        shutil.rmtree(work, ignore_errors=True)
         if code or not target.stat().st_size:
             log.warning("The recording failed (%s)\n%s", code, said)
             target.unlink(missing_ok=True)
             self._on_end(None, "The screen could not be recorded")
         else:
-            self._on_end(target, "")
+            self._on_end(target, problem)
+
+    @staticmethod
+    def _finish(video: Path, tracks: list[sound.Track], begin: float, target: Path) -> str:
+        try:
+            add_sound(video, [(track.file, begin - track.begin) for track in tracks], target)
+            return ""
+        except (ProcessingError, OSError):
+            log.exception("The sound could not be added")
+            shutil.copyfile(video, target)
+            return "The sound could not be added. The recording was saved without it"
 
     def _listen(self, process: subprocess.Popen[bytes]) -> None:
         """Ctrl + Alt + R ends the recording from everywhere."""

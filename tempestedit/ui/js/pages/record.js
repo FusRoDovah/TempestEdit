@@ -10,11 +10,11 @@ const WAIT = 3; // seconds until it begins
 const LENGTHS = [[5, '5 seconds'], [10, '10 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes'], [900, '15 minutes'], [0, 'Until I stop it']];
 const hint = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, text);
 
-const options = { what: 'screen', screen: 0, window: 0, crop: [0.25, 0.25, 0.75, 0.75], fps: 30, seconds: 0, mouse: true };
+const options = { what: 'screen', screen: 0, window: 0, crop: [0.25, 0.25, 0.75, 0.75], fps: 30, seconds: 0, mouse: true, system: true, microphone: false };
 
 export function show(root, section, open) {
   let alive = true;
-  let sources = { screens: [], windows: [] };
+  let sources = { screens: [], windows: [], sound: {} };
   let picture = null; // what was on the monitor: { url, width, height }
   let timer = 0;
   let left = 0;
@@ -72,8 +72,11 @@ export function show(root, section, open) {
       labelled('FRAMES PER SECOND', select([[10, '10 (for GIFs)'], [15, '15 (for GIFs)'], [20, '20'], [25, '25'], [30, '30 (normal)'], [60, '60 (very smooth)']], options.fps, (value) => set('fps', Number(value)))),
       labelled('LENGTH', select(LENGTHS, options.seconds, (value) => set('seconds', Number(value)))),
       checkbox('Show the mouse', options.mouse, (value) => set('mouse', value)),
+      sources.sound.system && checkbox('Record what the computer plays', options.system, (value) => set('system', value)),
+      sources.sound.microphone && checkbox('Record the microphone', options.microphone, (value) => set('microphone', value)),
       start,
-      hint('TempestEdit hides itself while it records. To stop, press Ctrl + Alt + R or open it again from the taskbar. A recording can be up to 60 minutes long and has no sound.'),
+      hint('TempestEdit hides itself while it records. To stop, press Ctrl + Alt + R or open it again from the taskbar. A recording can be up to 60 minutes long.'),
+      sources.sound.microphone && hint('The microphone is the one chosen in the sound settings of Windows.'),
     ].filter(Boolean));
     drawView();
   }
@@ -92,7 +95,7 @@ export function show(root, section, open) {
       if (left > 0) { draw(); return; }
       cancel();
       const { crop, ...wanted } = options;
-      await request('record_start', { ...wanted, area: crop });
+      await request('record_start', { ...wanted, area: crop, microphone: wanted.microphone && Boolean(sources.sound.microphone) });
     }, 1000);
   }
 

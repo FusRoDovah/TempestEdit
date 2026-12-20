@@ -22,7 +22,7 @@ from tempestedit.core.player import Player
 from tempestedit.core.presets import Presets
 from tempestedit.operations import pdf_info, pdf_ocr, video
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, send_to, sevenzip
+from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, send_to, sevenzip, sound
 
 log = logging.getLogger(__name__)
 
@@ -402,7 +402,8 @@ class Bridge:
 
     @_reply
     def record_sources(self) -> dict[str, Any]:
-        return {"screens": [{"width": box.width, "height": box.height} for box in recorder.screens()], "windows": recorder.windows()}
+        return {"screens": [{"width": box.width, "height": box.height} for box in recorder.screens()], "windows": recorder.windows(),
+                "sound": {kind: sound.available(kind) for kind in (sound.SYSTEM, sound.MICROPHONE)}}
 
     @_reply
     def record_look(self, screen: int) -> dict[str, Any]:
@@ -438,7 +439,7 @@ class Bridge:
     def _recorded(self, file: Path | None, problem: str) -> None:
         if file:
             self._push("recorded", path=str(file), **inspect([str(file)]))
-        else:
+        if problem:
             self._push("error", text=problem)
         self._bring_back(self._was_large)
 
@@ -621,7 +622,7 @@ class Bridge:
 
     @_reply
     def clear_temp(self) -> None:
-        if self._engine.busy:
+        if self._engine.busy or self._recorder.running:
             raise ProcessingError("Wait until all jobs are finished")
         paths.clear_folder(paths.temp_dir())
 

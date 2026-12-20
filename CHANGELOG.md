@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+**New**
+
+- Screen recordings have sound: what the computer plays (on from the start), your microphone, or both together.
+  Nothing has to be installed for it
+
+**Good to know**
+
+- The microphone is off until you switch it on. The one chosen in the sound settings of Windows is used.
+- The sound belongs to the whole computer, so music of other programs is recorded too.
+
 ## 1.0.0
 
 **New**
