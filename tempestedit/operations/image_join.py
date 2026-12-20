@@ -245,6 +245,7 @@ class ImageJoin(Operation):
 
 class ImageSplit(Operation):
     id = "image.split"
+    reusable = True
     title = "Split Image"
 
     def accepts(self, info: FileInfo) -> bool:

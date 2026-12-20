@@ -3,9 +3,6 @@
 Windows app to edit, convert and compress files. Everything runs on your own computer; no file is
 uploaded.
 
-**Status:** early development. Images, animations, PDF files, documents, ebooks, archives,
-video and audio work.
-
 ## What works
 
 - Add files or whole folders; the type is recognised by content, not by file name
@@ -28,7 +25,7 @@ video and audio work.
 - Export PDF pages as PNG, JPG, TIFF or text, and take out the images they contain
 - Cut, split, reorder and join videos and sound files, with a waveform and keys for every step
 - Convert and compress videos (H.264, H.265, AV1, VP9 and older formats), also to a wanted file
-  size; crop, turn, change speed, add text, a watermark, subtitles or other sound
+  size and on request with the graphics card (NVIDIA, Intel, AMD); crop, turn, change speed, add text, a watermark, subtitles or other sound
 - Convert audio to MP3, M4A, OGG, Opus, FLAC, ALAC, WAV, AIFF, AAC and WMA; normalize, remove noise
   and pauses, edit tags and covers, take the sound out of videos
 - Cut and repack without conversion, so without any loss
@@ -40,28 +37,29 @@ video and audio work.
   files, see [Ebooks](#ebooks)
 - Pack, open, unpack and convert archives, see [Archives](#archives)
 - Convert any file on one page that shows what it can become
-- Convert, compress, extract and pack from the [menu of Windows Explorer](#explorer-menu)
+- Convert, compress, extract and pack from the [menu of Windows Explorer](#explorer-menu), and open files from “Send to”
 - Preview with the exact size and quality of the result before saving
 - Many files at once, with progress, cancel and retry
+- Save settings as a preset, and use them again for any number of files
 - Searchable history; every entry can be repeated
 
 Original files are never changed and existing files are never overwritten.
 
 ## GIF & Animation
 
-Reads GIF, WebP, APNG, AVIF, images and parts of videos. Writes GIF, WebP, APNG, AVIF, MP4, WebM, MOV,
+Reads GIF, WebP, APNG, AVIF, JPEG XL, images and parts of videos. Writes GIF, WebP, APNG, AVIF, MP4, WebM, MOV,
 WhatsApp stickers, doorbell GIFs, sprite sheets, single frames as ZIP, and C arrays for small displays.
 
 | | |
 | --- | --- |
-| Frames | Reorder, delete, duplicate, reverse, shuffle, select by number or time, set every duration |
-| Time | Backwards, there and back, speed, total length, repeat, hold the last frame, loop count, fades, crossfades |
+| Frames | Reorder, delete, duplicate, insert, replace, reverse, shuffle, select by number or time, set every duration |
+| Time | Backwards, there and back, speed, total length, repeat, hold the last frame, loop count, fades, transitions between frames (crossfade, push, slide, wipe, circle) |
 | Motion | Bring a still image to life: wave, zoom, pulse, shake, scroll, spin, swing, glitch and more |
 | Picture | Crop, turn by any angle, resize, new canvas, remove the background, trim transparent edges |
 | Effects | Colours, filters, pixel art with classic palettes, halftone, noise, swirl, waves, polaroid, reflection |
-| Layers | Texts with any installed font, moving texts, counters, images and animations on top; blur, pixelate, cover or erase an area. All can be moved with the mouse and limited to some frames |
+| Layers | Texts with any installed font, moving texts, counters, images and animations on top; blur, pixelate, cover or erase an area; remove objects with AI. All can be moved with the mouse and limited to some frames |
 | Combine | Several animations side by side, below each other or as a grid; cut sprite sheets into frames |
-| Optimize | Colours, 13 dithering methods, lossy compression, fewer frames, join equal frames |
+| Optimize | Colours, 14 dithering methods, lossy compression, fewer frames, join equal frames |
 | Inspect | Structure of a GIF file frame by frame; save what is left of damaged files |
 
 ## Documents

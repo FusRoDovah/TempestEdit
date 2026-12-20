@@ -412,3 +412,13 @@ def test_no_option_is_called_length():
 def test_transparent_areas_can_be_filled(tmp_path):
     image = read(run(make(tmp_path, "gif", True), tmp_path, solid=True, background="#0000ff"))[0][0]
     assert close(image.getpixel((2, 2)), (0, 0, 255, 255), 8)
+
+
+def test_a_smaller_first_frame_does_not_shrink_the_animation(tmp_path):
+    file = make(tmp_path, "gif")
+    small = tmp_path / "small.png"
+    Image.new("RGB", (5, 5), "blue").save(small)
+    with Image.open(file) as image:
+        size = image.size
+    frames = read(run(file, tmp_path, format="apng", clips=[{"path": str(file)}, {"path": str(small)}], frames=[[1, 0, 50], [0, 1, 50]]))
+    assert [frame[0].size for frame in frames] == [size, size]

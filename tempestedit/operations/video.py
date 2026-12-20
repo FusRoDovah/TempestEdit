@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
 from typing import Any, Callable
 
@@ -39,16 +40,45 @@ CONTAINERS = {
     "mpeg": Container(("mpeg2",), "mp2"),
 }
 _SPEEDS = ("fast", "balanced", "small")
+_EFFORTS = (*_SPEEDS, "hardware")
+_CARDS = ("nvenc", "qsv", "amf")
+_ENCODERS = {"h264": "h264", "h265": "hevc", "av1": "av1"}
 _PLACES = {"top-left": ("{m}", "{m}"), "top-right": ("W-w-{m}", "{m}"), "center": ("(W-w)/2", "(H-h)/2"),
            "bottom-left": ("{m}", "H-h-{m}"), "bottom-right": ("W-w-{m}", "H-h-{m}")}
 _MPEG2_RATES = (24, 25, 30, 50, 60)
 _REVERSE_LIMIT = 6_000_000_000  # bytes; the whole video has to fit into memory
+_QUALITY = ("-crf", "-q:v", "-b:v", "-cq", "-global_quality", "-qp_i", "-qp_p", "-rc")  # replaced by a bit rate
 _SEPIA = ("colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131")
+
+
+@cache
+def hardware(codec: str) -> str:
+    """The encoder of the graphics card for this kind of video. Empty if it has none that works."""
+    for maker in ("nvenc", "qsv", "amf") if codec in _ENCODERS else ():
+        encoder = f"{_ENCODERS[codec]}_{maker}"
+        try:  # FFmpeg knows them all; only a try tells whether the card and its driver do
+            media.run(["-f", "lavfi", "-i", "color=s=320x240:d=0.2", "-pix_fmt", "nv12", "-c:v", encoder, "-f", "null", "-"])
+            return encoder
+        except ProcessingError:
+            continue
+    return ""
+
+
+def _on_graphics_card(encoder: str, loss: int) -> list[str]:
+    level = str(round((24 if encoder.startswith("av1") else 18) + (0.4 if encoder.startswith("av1") else 0.24) * loss))
+    if encoder.endswith("nvenc"):
+        return ["-c:v", encoder, "-preset", "p5", "-rc", "vbr", "-b:v", "0", "-cq", level]
+    if encoder.endswith("qsv"):
+        return ["-c:v", encoder, "-preset", "medium", "-global_quality", level]
+    return ["-c:v", encoder, "-quality", "balanced", "-rc", "cqp", "-qp_i", level, "-qp_p", level]
 
 
 def _codec_args(codec: str, options: dict[str, Any]) -> list[str]:
     """Encoder, speed and quality. Quality 75 is hard to tell from the original."""
-    speed, loss = _SPEEDS.index(options["effort"]), 100 - options["quality"]
+    loss = 100 - options["quality"]
+    if options["effort"] == "hardware" and (encoder := hardware(codec)):
+        return _on_graphics_card(encoder, loss)
+    speed = _SPEEDS.index(options["effort"]) if options["effort"] in _SPEEDS else 0
     if codec == "h264":
         return ["-c:v", "libx264", "-preset", ("veryfast", "medium", "slow")[speed],
                 "-crf", str(round(16 + 0.24 * loss))]
@@ -90,6 +120,8 @@ class _Plan:
 
 class VideoConvert(Operation):
     id = "video.convert"
+    reusable = True
+    only_here = ("clips", "segments", "separate")
     title = "Convert video"
 
     def accepts(self, info: FileInfo) -> bool:
@@ -109,7 +141,7 @@ class VideoConvert(Operation):
             "mode": edits.choice(options, "mode", ("quality", "size"), "quality"),
             "quality": edits.number(options, "quality", 1, 100, 75),
             "megabytes": edits.number(options, "megabytes", 1, 100_000, 25),
-            "effort": edits.choice(options, "effort", _SPEEDS, "balanced"),
+            "effort": edits.choice(options, "effort", _EFFORTS, "balanced"),
             "fps": edits.number(options, "fps", 0, 240, 0),
             "speed": edits.number(options, "speed", 10, 1000, 100),
             "reverse": bool(options.get("reverse")),
@@ -167,7 +199,8 @@ class VideoConvert(Operation):
                              ("no sound", options["audio"] == "remove"),
                              ("new sound", options["audio"] == "file"),
                              ("watermark", options["watermark"]),
-                             ("subtitles in the picture", options["burn"])):
+                             ("subtitles in the picture", options["burn"]),
+                             ("on the graphics card", options["effort"] == "hardware" and options["codec"] != COPY)):
             if wanted:
                 parts.append(text)
         return " · ".join(parts)
@@ -256,7 +289,9 @@ class VideoConvert(Operation):
         if options["format"] in ("mp4", "mov", "m4v"):
             extra += ["-movflags", "+faststart"]
 
-        codec = _codec_args(options["codec"], options) + ["-pix_fmt", "yuv420p"]
+        codec = _codec_args(options["codec"], options) 
+        on_card = codec[1].endswith(_CARDS)
+        codec += ["-pix_fmt", "nv12" if on_card else "yuv420p"]
         if options["format"] in ("ts", "mpeg"):
             codec += ["-g", "25"]  # players can only jump to complete pictures there
         if options["codec"] == "h265" and options["format"] in ("mp4", "mov"):
@@ -279,8 +314,17 @@ class VideoConvert(Operation):
             raise ProcessingError(f"{options['megabytes']} MB are not enough for a video of "
                                   f"{round(total)} seconds")
         codec = [part for index, part in enumerate(codec)
-                 if part not in ("-crf", "-q:v", "-b:v")
-                 and (index == 0 or codec[index - 1] not in ("-crf", "-q:v", "-b:v"))]
+                 if part not in _QUALITY and (index == 0 or codec[index - 1] not in _QUALITY)]
+        if codec[1].endswith(_CARDS):
+            # One run only, so the first result tells how far off the encoder is.
+            def once(rate: int, part: Callable[[float], None]) -> None:
+                media.run([*args, *codec, "-b:v", f"{rate}k", "-maxrate", f"{rate}k", "-bufsize", f"{rate}k", *end], length, part, folder)
+            once(kilobits, step if quick else lambda done: step(done / 2))
+            wanted = options["megabytes"] * 1_000_000
+            made = (folder / end[-1]).stat().st_size
+            if not quick and made > wanted:
+                once(max(40, round(kilobits * wanted / made * 0.96)), lambda done: step(0.5 + done / 2))
+            return
         codec += ["-b:v", f"{kilobits}k"]
         if quick or options["codec"] not in ("h264", "h265", "vp9"):
             media.run([*args, *codec, *end], length, step, folder)

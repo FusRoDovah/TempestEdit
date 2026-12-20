@@ -44,8 +44,17 @@ function subtitles(options, set, facts, copy) {
     !WITH_TRACKS.includes(options.format) && options.subtitles !== 'remove' && h('p', { class: 'text-body-sm text-status-paused' }, `${options.format.toUpperCase()} files can only have subtitles in the picture.`));
 }
 
+let onCard = []; // what the graphics card can make
+let asked = false;
+function askCard(redraw) {
+  if (asked) return;
+  asked = true;
+  request('video_hardware').then((codecs) => { onCard = codecs ?? []; if (onCard.length) redraw(); });
+}
+
 function panel({ options, set, crop, facts }) {
   const { format } = options;
+  askCard(() => set('effort', options.effort, true));
   const copy = options.codec === 'copy';
   const codecs = CODECS[format];
   const setFormat = (value) => {
@@ -59,7 +68,8 @@ function panel({ options, set, crop, facts }) {
     !copy && tabs([['quality', 'By quality'], ['size', 'By file size']], options.mode, (value) => set('mode', value, true)),
     !copy && options.mode === 'quality' && slider('QUALITY', options, 'quality', [20, 100], set),
     !copy && options.mode === 'size' && number('FILE SIZE (MB)', options, 'megabytes', set),
-    !copy && labelled('TAKE YOUR TIME', select([['fast', 'Fast'], ['balanced', 'Balanced'], ['small', 'Slow, smallest file']], options.effort, (value) => set('effort', value))),
+    !copy && labelled('TAKE YOUR TIME', select([['fast', 'Fast'], ['balanced', 'Balanced'], ['small', 'Slow, smallest file'],
+      ...(onCard.includes(options.codec) || options.effort === 'hardware' ? [['hardware', 'Graphics card (very fast, larger file)']] : [])], options.effort, (value) => set('effort', value))),
     ...(copy ? [] : editGroups(options, set, crop)),
     !copy && group('Speed & Frames', options.speed !== 100 || options.fps > 0 || options.reverse || options.deinterlace || options.fade_in > 0 || options.fade_out > 0,
       slider('SPEED', options, 'speed', [25, 400], set),

@@ -24,6 +24,7 @@ PICTURES = ("png", "jpg", "tiff")
 
 class PdfExport(Operation):
     id = "pdf.export"
+    reusable = True
     title = "Export PDF"
 
     def accepts(self, info: FileInfo) -> bool:

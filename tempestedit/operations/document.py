@@ -60,6 +60,7 @@ class NeedsProgram(Operation):
 
 class DocumentConvert(NeedsProgram):
     id = "document.convert"
+    reusable = True
     title = "Convert Document"
     secrets = ("password",)
 
@@ -175,6 +176,7 @@ class DocumentSplit(NeedsProgram):
     """Texts at their headings, spreadsheets into sheets, presentations into slides."""
 
     id = "document.split"
+    reusable = True
     title = "Split Document"
     secrets = ("password",)
 
@@ -209,6 +211,7 @@ class DocumentSplit(NeedsProgram):
 
 class DocumentCompress(Operation):
     id = "document.compress"
+    reusable = True
     title = "Compress Document"
 
     def accepts(self, info: FileInfo) -> bool:

@@ -89,6 +89,7 @@ class ArchiveExtract(Operation):
     """`wanted` are the paths of files and folders in the archive; without them everything is unpacked."""
 
     id = "archive.extract"
+    reusable = True
     title = "Extract Archive"
     secrets = ("password",)
 
@@ -117,6 +118,7 @@ class ArchiveConvert(Operation):
     """`password` opens the archive, `new_password` protects the new one."""
 
     id = "archive.convert"
+    reusable = True
     title = "Convert Archive"
     secrets = ("password", "new_password")
 

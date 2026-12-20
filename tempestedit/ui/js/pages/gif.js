@@ -466,10 +466,12 @@ function editor(root, { go }) {
   const insert = h('div');
   function drawInsert() {
     const choices = others();
-    insert.replaceChildren(select([['', choices.length ? 'Insert a file here…' : 'Add images to insert them'], ...choices.map((file) => [file.path, file.name])], '', async (path) => {
-      const file = choices.find((entry) => entry.path === path);
+    insert.replaceChildren(select([['', choices.length ? 'Insert or replace…' : 'Add images to insert them'],
+      ...choices.map((file, index) => [`behind:${index}`, `Insert ${file.name}`]), ...choices.map((file, index) => [`replace:${index}`, `Replace frames by ${file.name}`])], '', async (value) => {
+      const [place, index] = value.split(':');
+      const file = choices[index];
       if (!file) return;
-      try { await project.add(file, {}, true); } catch (error) { toast(error.message, true); }
+      try { await project.add(file, {}, place); } catch (error) { toast(error.message, true); }
       if (!alive) return;
       drawInsert();
       drawPanel();

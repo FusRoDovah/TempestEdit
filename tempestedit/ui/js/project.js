@@ -20,8 +20,8 @@ export class Project extends Sequence {
 
   get frames() { return this.items; }
 
-  /** Read a file and append its frames, or insert them behind the current one. */
-  async add(file, part = {}, behind = false) {
+  /** Read a file and append its frames, insert them behind the current one, or put them in place of the selection. */
+  async add(file, part = {}, place = 'end') {
     const clip = { path: file.path, name: file.name, kind: file.kind, start: 0, end: null, fps: 12, ...part, pictures: [] };
     const opened = await call('open_clip', this.source(clip));
     if (this.closed) return;
@@ -36,8 +36,22 @@ export class Project extends Sequence {
     this.clips.push(clip);
     const number = this.clips.length - 1;
     const fresh = opened.durations.map((ms, index) => ({ id: newId(), clip: number, index, ms }));
-    this.insert(behind ? this.current + 1 : this.frames.length, fresh);
+    if (place === 'replace' && this.frames.length) this.replace(fresh);
+    else this.insert(place === 'behind' ? this.current + 1 : this.frames.length, fresh);
     this.load(clip, opened.durations.length);
+  }
+
+  /** A single picture takes over the time of every selected frame; an animation replaces them as a whole. */
+  replace(fresh) {
+    const wanted = this.targets;
+    if (fresh.length === 1) {
+      const [{ clip, index }] = fresh;
+      this.items = this.items.map((item) => (wanted.has(item.id) ? { ...item, clip, index } : item));
+      return;
+    }
+    const position = this.items.findIndex((item) => wanted.has(item.id));
+    this.items = this.items.filter((item) => !wanted.has(item.id)).toSpliced(position, 0, ...fresh);
+    this.tidy();
   }
 
   source(clip) {

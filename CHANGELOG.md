@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.0
+
+**New**
+
+- Presets: save the settings of a job under a name, in Batch Processing or in the history, and use them again for all
+  files that fit. Passwords are never saved
+- Transitions between the frames of an animation: push, slide, wipe and a growing circle, besides the crossfade
+- Replace frames of an animation by another picture or animation
+- Videos can be made by the graphics card (NVIDIA, Intel, AMD), which is several times faster. The choice appears if the
+  card can do it: Video Tools, “Take your time”
+- “TempestEdit” in the menu “Send to” of Windows (Settings)
+- Choose the folder for temporary files, for example on a larger drive (Settings)
+- Batch Processing shows the progress of all jobs together and opens the output folder
+
+**Fixed**
+
+- A smaller picture as the first frame no longer shrinks the whole animation. The file you opened first decides about the size
+
+**Good to know**
+
+- Files made by the graphics card are usually larger than those of the slower settings at the same quality.
+- Graphics card encoding was tested with NVIDIA only.
+
 ## 0.14.0
 
 **New**

@@ -26,6 +26,8 @@ class Settings:
     image_quality: int = 85
     keep_metadata: bool = True
     history_limit: int = 5000
+    temp_dir: str = ""  # empty: the usual place
+    send_to: bool = False  # an entry in the menu "Send to" of Windows
     # The menu of Windows Explorer
     menu_on: bool = False
     menu_output: str = "beside"
@@ -51,6 +53,8 @@ def validate(key: str, value: Any) -> Any:
             raise ValueError(f"Unsupported value for {key}: {value}")
         return value
     value = str(value).strip()
+    if key == "temp_dir" and not value:
+        return value
     if not paths.expand(value).is_absolute():
         raise ValueError("Please enter a full folder path")
     return value

@@ -6,11 +6,12 @@ all changes. That makes every export repeatable and keeps the editor free of hid
 
 from __future__ import annotations
 
+import math
 from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw
 
 from tempestedit.core import paths
 from tempestedit.core.detect import IMAGE, VIDEO, FileInfo
@@ -25,6 +26,9 @@ from tempestedit.operations.image_convert import READABLE
 _MAX_SOURCES = 500
 _MAX_OUTPUT = 10_000  # frames after repeating and crossfading
 _MIN_MS, _MAX_MS = 10.0, 60_000.0
+TRANSITIONS = {"fade": "crossfade", "push-left": "push", "push-right": "push", "push-up": "push", "push-down": "push",
+               "slide-left": "slide", "slide-right": "slide", "slide-up": "slide", "slide-down": "slide",
+               "wipe-left": "wipe", "wipe-right": "wipe", "wipe-up": "wipe", "wipe-down": "wipe", "circle": "circle"}
 MIXED = ("fit", "fill", "stretch", "original")  # frames that are not as large as the first one
 
 store = FrameStore(paths.temp_dir() / "frames")
@@ -100,6 +104,8 @@ def _old_names(options: dict[str, Any]) -> dict[str, Any]:
 
 class Animation(Operation):
     id = "animation"
+    reusable = True
+    only_here = ("clips", "frames")
     title = "Create animation"
 
     def accepts(self, info: FileInfo) -> bool:
@@ -138,6 +144,7 @@ class Animation(Operation):
             "fade_in": number("fade_in", 0, 10_000, 0), "fade_out": number("fade_out", 0, 10_000, 0),
             "crossfade": number("crossfade", 0, 10_000, 0), "crossfade_steps": number("crossfade_steps", 1, 30, 8),
             "crossfade_loop": bool(options.get("crossfade_loop", True)),
+            "transition": edits.choice(options, "transition", TRANSITIONS, "fade"),
             "mixed": edits.choice(options, "mixed", MIXED, "fit"),
             "align": edits.choice(options, "align", effects.PLACES, "center"),
             "first_behind": bool(options.get("first_behind")),
@@ -166,7 +173,7 @@ class Animation(Operation):
             parts.append(f"{options['total_ms'] / 1000:g} s long")
         elif options["speed"] != 100:
             parts.append(f"speed {options['speed']}%")
-        for key, text in (("reverse", "reversed"), ("boomerang", "there and back"), ("crossfade", "crossfade"),
+        for key, text in (("reverse", "reversed"), ("boomerang", "there and back"), ("crossfade", TRANSITIONS[options["transition"]]),
                           ("motion", motion.MOTIONS[options["motion"]])):
             if options[key] and text:
                 parts.append(text)
@@ -279,7 +286,9 @@ def open_reels(options: dict[str, Any], opened: ExitStack) -> dict[str, layers.R
 class Stage:
     """Everything that turns one chosen frame into a finished one. Previews use the same way."""
 
-    def __init__(self, entries: list[Entry], options: dict[str, Any], reels: dict[str, layers.Reel]) -> None:
+    def __init__(self, entries: list[Entry], options: dict[str, Any], reels: dict[str, layers.Reel],
+                 original: Path) -> None:
+        """`original` is the picture that decides about the size."""
         self.options = options
         self._reels = reels
         self.moments = moments(entries, options)
@@ -287,7 +296,8 @@ class Stage:
         first = self._open(entries[0].file)
         if options["key"] in ("edges", "all") and not options["key_color"]:
             self._auto = effects.corner_color(first)  # the same for all frames, or the picture would flicker
-        self._canvas = first.size
+        # Not the first frame, because that one can be a smaller picture that was put in later.
+        self._canvas = first.size if original == entries[0].file else self._open(original).size
         self.size = edits.target_size(self._canvas, options)
         self._behind = self._sized(first).convert("RGBA") if options["first_behind"] else None
         self._changing = (layers.changes_with_time(options["layers"]) or effects.moves(options)
@@ -329,7 +339,7 @@ class Stage:
 def _render(sources: list[Frames], options: dict[str, Any], folder: Path, context: Context,
             reels: dict[str, layers.Reel]) -> Rendered:
     entries = timeline(sources, options)
-    stage = Stage(chosen(sources, options), options, reels)
+    stage = Stage(chosen(sources, options), options, reels, sources[0].file(0))
     if stage.size[0] * stage.size[1] * len(entries) > 4_000_000_000:
         raise ProcessingError("This animation is too large. Make it smaller or use fewer frames")
     folder.mkdir()
@@ -428,12 +438,42 @@ def _crossfaded(rendered: Rendered, options: dict[str, Any], folder: Path, conte
         if rendered.files[number] != rendered.files[(number + 1) % count]:
             for part in range(1, steps + 1):
                 file = folder / f"mix{number:05}-{part:02}.png"
-                mixed = Image.blend(here, there, part / (steps + 1))
+                mixed = _between(here, there, part / (steps + 1), options["transition"])
                 (mixed.convert("RGBA") if mode == "RGBa" else mixed).save(file, compress_level=1)
                 files.append(file)
                 durations.append(max(_MIN_MS, options["crossfade"] / steps))
         here = there
     return Rendered(files, durations, rendered.transparent)
+
+
+def _between(here: Image.Image, there: Image.Image, part: float, transition: str) -> Image.Image:
+    """The way from one frame to the next one. `part` is how much of it is done."""
+    kind, _, direction = transition.partition("-")
+    if kind == "fade":
+        return Image.blend(here, there, part)
+    width, height = here.size
+    if kind == "circle":
+        radius = part * math.hypot(width, height) / 2
+        mask = Image.new("L", here.size)
+        ImageDraw.Draw(mask).ellipse((width / 2 - radius, height / 2 - radius, width / 2 + radius, height / 2 + radius), 255)
+        result = here.copy()
+        result.paste(there, mask=mask)
+        return result
+    part = part * part * (3 - 2 * part) if kind != "wipe" else part  # begins and ends gently
+    x, y = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}[direction]
+    moved = round(part * width) * x, round(part * height) * y
+    coming = moved[0] - x * width, moved[1] - y * height
+    result = Image.new(here.mode, here.size) if kind == "push" else here.copy()
+    if kind == "push":
+        result.paste(here, moved)
+    if kind == "wipe":
+        left, top = max(0, coming[0]), max(0, coming[1])
+        seen = left, top, min(width, coming[0] + width), min(height, coming[1] + height)
+        if seen[2] > seen[0] and seen[3] > seen[1]:
+            result.paste(there.crop(seen), seen[:2])
+    else:
+        result.paste(there, coming)
+    return result
 
 
 def _placed(frame: Image.Image, canvas: tuple[int, int], mode: str, at: tuple[float, float]) -> Image.Image:
@@ -467,7 +507,7 @@ def preview(options: dict[str, Any], source: Path, position: int, around: bool
         # A still picture that moves has only one frame in the editor. Its beginning looks like no change.
         single = options["frames"] is not None and len(options["frames"]) < len(entries)
         entry = entries[len(entries) // 5 if single else min(position, len(entries) - 1)]
-        stage = Stage(entries, options, open_reels(options, opened))
+        stage = Stage(entries, options, open_reels(options, opened), sources[0].file(0))
         frame = stage.draw(entry, around)
         if _opaque(options):
             frame = _flatten(frame, options["background"])

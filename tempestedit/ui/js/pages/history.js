@@ -2,6 +2,7 @@
 
 import { request, toast } from '../api.js';
 import { button, change, empty, h, heading, iconButton, size } from '../dom.js';
+import { nameForm } from '../presets.js';
 import { listen } from '../state.js';
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -36,6 +37,13 @@ export function show(root) {
     load();
   }
 
+  function name(entry, event) {
+    const card = event.currentTarget.closest('article');
+    if (card.nextElementSibling?.tagName === 'FORM') return;
+    const form = nameForm((text) => request('preset_from_history', entry.id, text), () => form.remove());
+    card.after(form);
+  }
+
   const row = (entry) => h('article', { class: 'card p-gutter-md flex items-center gap-gutter-md' },
     h('div', { class: 'flex-1 min-w-0' },
       h('span', { class: 'font-title text-title-md block truncate', title: entry.source },
@@ -50,6 +58,7 @@ export function show(root) {
     h('div', { class: 'flex gap-gutter-xs' },
       entry.output && iconButton('open_in_new', 'Open output', () => request('history_open', entry.id)),
       entry.output && iconButton('folder_open', 'Show in folder', () => request('history_show', entry.id)),
+      entry.reusable && iconButton('bookmark_add', 'Save as preset', (event) => name(entry, event)),
       iconButton('replay', 'Repeat', () => repeat(entry)),
       iconButton('delete', 'Remove entry (files stay)', () => remove(entry))));
 
@@ -67,6 +76,6 @@ export function show(root) {
     h('input', { type: 'search', class: 'field !w-72', placeholder: 'Search file, folder or format', 'aria-label': 'Search history',
       oninput: (event) => { text = event.target.value; later(200); } }), clear), list);
   load();
-  const stop = listen((what) => { if (what === 'jobs') later(300); });
+  const stop = listen((what) => { if (what === 'jobs' && !list.querySelector('form')) later(300); });
   return () => { clearTimeout(timer); clearTimeout(sure); stop(); };
 }

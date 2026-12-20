@@ -33,6 +33,8 @@ class Operation(ABC):
     id: str
     title: str
     secrets: tuple[str, ...] = ()  # options that must never be written to disk
+    reusable = False  # whether the options make sense for other files, so that they can be saved as a preset
+    only_here: tuple[str, ...] = ()  # options that belong to the files of one job
 
     @abstractmethod
     def accepts(self, info: FileInfo) -> bool:
@@ -50,6 +52,14 @@ class Operation(ABC):
     @abstractmethod
     def summary(self, options: dict[str, Any]) -> str:
         """The cleaned options in a few words."""
+
+    def reusable_options(self, options: dict[str, Any]) -> dict[str, Any]:
+        """What a preset keeps of cleaned options."""
+        if not self.reusable:
+            raise ProcessingError("This work belongs to these files only, so it cannot be saved as a preset")
+        if any(options.get(key) for key in self.secrets):
+            raise ProcessingError("Passwords are never stored, so this cannot be saved as a preset")
+        return {key: value for key, value in options.items() if key not in (*self.secrets, *self.only_here)}
 
     def name(self, info: FileInfo, options: dict[str, Any]) -> str:
         """The name of the result without its extension."""

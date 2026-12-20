@@ -19,9 +19,10 @@ from tempestedit.core.errors import Cancelled, ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
-from tempestedit.operations import pdf_info, pdf_ocr
+from tempestedit.core.presets import Presets
+from tempestedit.operations import pdf_info, pdf_ocr, video
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, sevenzip
+from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, send_to, sevenzip
 
 log = logging.getLogger(__name__)
 
@@ -85,7 +86,8 @@ class Bridge:
     # pywebview exposes every public attribute, so the rest is private.
 
     def __init__(self, engine: JobEngine, settings: SettingsStore, history: History,
-                 preview_dir: Path) -> None:
+                 preview_dir: Path, presets: Presets | None = None) -> None:
+        self._presets = presets
         self._engine = engine
         self._settings = settings
         self._history = history
@@ -487,6 +489,42 @@ class Bridge:
     def show_output(self, job_id: str) -> None:
         self._show(self._engine.output_of(job_id))
 
+    # Presets ------------------------------------------------------------
+
+    @_reply
+    def presets(self) -> list[dict[str, Any]]:
+        return self._presets.views()
+
+    @_reply
+    def preset_save(self, job_id: str, name: str) -> list[dict[str, Any]]:
+        self._presets.add(name, *self._engine.recipe_of(job_id))
+        return self._presets.views()
+
+    @_reply
+    def preset_from_history(self, entry: int, name: str) -> list[dict[str, Any]]:
+        found = self._entry(entry)
+        operation = operations.find(found["operation"])
+        self._presets.add(name, found["operation"], operation.clean(found["options"]))
+        return self._presets.views()
+
+    @_reply
+    def preset_run(self, preset: str, files: list[str]) -> int:
+        """Use a preset for all files that fit. Returns how many these are."""
+        operation, options = self._presets.get(preset)
+        fitting = [Path(file) for file in files if Path(file).is_file() and operations.find(operation).accepts(detect(Path(file)))]
+        self._engine.submit(operation, fitting, options)
+        return len(fitting)
+
+    @_reply
+    def preset_remove(self, preset: str) -> list[dict[str, Any]]:
+        self._presets.remove(preset)
+        return self._presets.views()
+
+    @_reply
+    def video_hardware(self) -> list[str]:
+        """The kinds of video the graphics card can make."""
+        return [codec for codec in ("h264", "h265", "av1") if video.hardware(codec)]
+
     # History ------------------------------------------------------------
 
     @_reply
@@ -495,6 +533,7 @@ class Bridge:
         for entry in entries:
             operation = operations.OPERATIONS.get(entry["operation"])
             entry["title"] = operation.title if operation else entry["operation"]
+            entry["reusable"] = bool(operation and operation.reusable)
             entry["summary"] = self._summary(operation, entry["options"]) if operation else ""
             del entry["options"]
         return entries
@@ -551,6 +590,8 @@ class Bridge:
         current = self._settings.set(key, value)
         if key.startswith("menu_") and key != "menu_output":
             explorer.apply(current)
+        if key == "send_to":
+            send_to.add() if current.send_to else send_to.remove()
         return asdict(current)
 
     @_reply
@@ -561,6 +602,12 @@ class Bridge:
             start = start.parent
         chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=str(start))
         return asdict(self._settings.set("output_dir", _first(chosen))) if chosen else None
+
+    @_reply
+    def choose_temp(self) -> dict[str, Any] | None:
+        import webview
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        return asdict(self._settings.set("temp_dir", _first(chosen))) if chosen else None
 
     @_reply
     def open_output_dir(self) -> None:

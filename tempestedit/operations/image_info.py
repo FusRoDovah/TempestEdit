@@ -18,6 +18,7 @@ class ImageInfo(Operation):
     """`changes` only has the entries that are new. An empty text removes one."""
 
     id = "image.info"
+    reusable = True
     title = "Image Metadata"
 
     def accepts(self, info: FileInfo) -> bool:

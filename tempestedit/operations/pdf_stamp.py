@@ -35,6 +35,7 @@ def roman(number: int) -> str:
 
 class PdfStamp(Operation):
     id = "pdf.stamp"
+    reusable = True
     title = "Number & Watermark PDF"
 
     def accepts(self, info: FileInfo) -> bool:

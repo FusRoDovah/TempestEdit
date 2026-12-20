@@ -15,6 +15,7 @@ from tempestedit.operations.base import Context, Operation
 
 class SubtitleConvert(Operation):
     id = "subtitles.convert"
+    reusable = True
     title = "Convert subtitles"
 
     def accepts(self, info: FileInfo) -> bool:

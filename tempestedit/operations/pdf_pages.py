@@ -139,6 +139,7 @@ class PdfBuild(Operation):
 
 class PdfSplit(Operation):
     id = "pdf.split"
+    reusable = True
     title = "Split PDF"
 
     def accepts(self, info: FileInfo) -> bool:

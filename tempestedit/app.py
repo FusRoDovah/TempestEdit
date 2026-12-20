@@ -15,11 +15,12 @@ from typing import Any
 from tempestedit import APP_NAME, handoff, menu
 from tempestedit.bridge import Bridge, ProgressBridge, inspect
 from tempestedit.core import media, paths
-from tempestedit.core.errors import describe
+from tempestedit.core.errors import ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import JobEngine
+from tempestedit.core.presets import Presets
 from tempestedit.core.settings import SettingsStore
-from tempestedit.system import calibre, explorer, inpaint, office, sevenzip, single_instance
+from tempestedit.system import calibre, explorer, inpaint, office, send_to, sevenzip, single_instance
 
 log = logging.getLogger("tempestedit")
 
@@ -42,7 +43,8 @@ class Desk:
         history = History(paths.config_dir() / "history.db", self.settings.get().history_limit)
         self.settings.subscribe(lambda current: setattr(history, "limit", current.history_limit))
         self.engine = JobEngine(self.settings, history, paths.temp_dir() / "jobs", on_settled=lambda job: self.bridge._job_settled(job))
-        self.bridge = Bridge(self.engine, self.settings, history, paths.temp_dir() / "preview")
+        self.bridge = Bridge(self.engine, self.settings, history, paths.temp_dir() / "preview",
+                             Presets(paths.config_dir() / "presets.json"))
         self.progress = ProgressBridge(self.engine, self.open_main)
         self._lock = threading.RLock()
         self._closing = threading.Event()
@@ -152,5 +154,7 @@ def _refresh_menu(settings: SettingsStore) -> None:
     """The entries in Explorer contain the place of the program, which may have been moved."""
     try:
         explorer.apply(settings.get())
-    except OSError:
+        if settings.get().send_to:
+            send_to.add()
+    except (OSError, ProcessingError, subprocess.SubprocessError):
         log.warning("The menu of Explorer could not be updated", exc_info=True)

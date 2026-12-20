@@ -110,6 +110,7 @@ def strip_metadata(pdf: Pdf) -> None:
 
 class PdfCompress(Operation):
     id = "pdf.compress"
+    reusable = True
     title = "Compress PDF"
 
     def accepts(self, info: FileInfo) -> bool:

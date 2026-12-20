@@ -196,6 +196,7 @@ def _enlarged(info: FileInfo, drawing: Image.Image, options: dict[str, Any]) -> 
 
 class ImageConvert(Operation):
     id = "image.convert"
+    reusable = True
     title = "Convert image"
 
     def accepts(self, info: FileInfo) -> bool:

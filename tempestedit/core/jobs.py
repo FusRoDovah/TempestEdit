@@ -59,6 +59,7 @@ class Job:
             "title": operation.title,
             "summary": operation.summary(self.options),
             "state": self.state,
+            "reusable": operation.reusable,
             "progress": sum(item.progress if item.state in ACTIVE else 1.0
                             for item in self.items) / len(self.items),
             "done": len(finished),
@@ -212,6 +213,11 @@ class JobEngine:
                 if item.output:
                     return item.output
         raise ProcessingError("This job has no finished file")
+
+    def recipe_of(self, job_id: str) -> tuple[str, dict[str, Any]]:
+        with self._lock:
+            job = self._find(job_id)
+            return job.operation, job.options
 
     @property
     def busy(self) -> bool:

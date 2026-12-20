@@ -70,7 +70,7 @@ test('undo goes back step by step', () => {
 
 test('inserts another file behind the current frame', async () => {
   project.current = 1;
-  await project.add({ path: 'b.gif', name: 'b.gif', kind: 'image' }, {}, true);
+  await project.add({ path: 'b.gif', name: 'b.gif', kind: 'image' }, {}, 'behind');
   assert.equal(order(), '1212345345');
   assert.equal(project.recipe().frames[2][0], 1);
   project.undo(); assert.equal(order(), '12345');
@@ -95,4 +95,20 @@ test('shuffle keeps all frames and can be undone', () => {
   select(0, 1);
   project.shuffle();
   assert.equal(order().slice(2), '345');
+});
+
+test('a picture takes over the time of the selected frames', () => {
+  const project = new Project();
+  project.items = [1, 2, 3].map((id) => ({ id, clip: 0, index: id - 1, ms: id * 10 }));
+  project.selected = new Set([2]);
+  project.replace([{ id: 9, clip: 1, index: 0, ms: 100 }]);
+  assert.deepEqual(project.items.map((item) => [item.clip, item.index, item.ms]), [[0, 0, 10], [1, 0, 20], [0, 2, 30]]);
+});
+
+test('an animation replaces the selected frames as a whole', () => {
+  const project = new Project();
+  project.items = [1, 2, 3].map((id) => ({ id, clip: 0, index: id - 1, ms: 10 }));
+  project.selected = new Set([1, 2]);
+  project.replace([7, 8, 9].map((id) => ({ id, clip: 1, index: id, ms: 5 })));
+  assert.deepEqual(project.items.map((item) => item.id), [7, 8, 9, 3]);
 });

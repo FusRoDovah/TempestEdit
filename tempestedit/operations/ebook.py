@@ -22,6 +22,7 @@ def _line(options: dict[str, Any], key: str, length: int = 500) -> str:
 
 class EbookConvert(NeedsProgram):
     id = "ebook.convert"
+    reusable = True
     title = "Convert Ebook"
 
     def accepts(self, info: FileInfo) -> bool:
@@ -75,6 +76,7 @@ class EbookMetadata(NeedsProgram):
 
 class EbookExtract(NeedsProgram):
     id = "ebook.extract"
+    reusable = True
     title = "Extract from Ebook"
 
     def accepts(self, info: FileInfo) -> bool:

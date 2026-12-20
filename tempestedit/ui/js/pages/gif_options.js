@@ -6,6 +6,8 @@ import { effectGroups, PLACES } from '../effects.js';
 import { layerPanel } from '../overlay.js';
 import { state } from '../state.js';
 
+const TRANSITIONS = [['fade', 'Crossfade'], ...['push', 'slide', 'wipe'].flatMap((kind) => ['left', 'right', 'up', 'down'].map((way) => [`${kind}-${way}`,
+  `${{ push: 'Push', slide: 'Slide over', wipe: 'Wipe' }[kind]} ${way}`])), ['circle', 'Growing circle']];
 const FORMATS = [['gif', 'GIF (works everywhere)'], ['webp', 'WebP (small, modern)'], ['apng', 'APNG (lossless)'],
   ['avif', 'AVIF (smallest, slower)'], ['mp4', 'MP4 video'], ['webm', 'WebM video'], ['mov', 'MOV video'],
   ['sticker', 'WhatsApp sticker (512 px, 500 KB)'], ['doorbell', 'Doorbell GIF (240 px, 1 MB)'],
@@ -83,7 +85,8 @@ function time(options, set, still) {
         slider('ROUNDS', options, 'motion_rounds', [1, 20], set, ''),
         still && pair(number('FRAMES', options, 'motion_frames', set), number('MS PER FRAME', options, 'motion_ms', set)),
         hint('The tab “Result” shows the movement.')])),
-    group('Crossfade', Number(options.crossfade) > 0,
+    group('Transition between Frames', Number(options.crossfade) > 0,
+      labelled('KIND', select(TRANSITIONS, options.transition, (value) => set('transition', value))),
       pair(number('LENGTH (MS)', options, 'crossfade', set), number('STEPS', options, 'crossfade_steps', set)),
       checkbox('Also from the last to the first frame', options.crossfade_loop, (value) => set('crossfade_loop', value))),
     group('Fade', Number(options.fade_in) > 0 || Number(options.fade_out) > 0,

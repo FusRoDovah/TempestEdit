@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sys
+from functools import cache
 from pathlib import Path
 
 from tempestedit import APP_NAME
@@ -27,8 +28,24 @@ def local_dir() -> Path:
     return _root("LOCALAPPDATA")
 
 
+@cache
+def _chosen_temp(config: Path) -> Path | None:
+    """The folder for temporary files in the settings. A change counts from the next start, because files may be in use."""
+    stored = read_json(config / "settings.json")
+    given = stored.get("temp_dir") if isinstance(stored, dict) else None
+    if not isinstance(given, str) or not given or not expand(given).is_absolute():
+        return None
+    # A folder of its own: everything in it is deleted when the program ends.
+    folder = expand(given) / f"{APP_NAME} temporary files"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+    except OSError:
+        return None  # the drive is not connected
+
+
 def temp_dir() -> Path:
-    return local_dir() / "temp"
+    return _chosen_temp(config_dir()) or local_dir() / "temp"
 
 
 def resource(*parts: str) -> Path:

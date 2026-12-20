@@ -89,6 +89,7 @@ def add_layer(pdf: Pdf, index: int, page: Page, fonts: Fonts) -> None:
 
 class PdfOcr(Operation):
     id = "pdf.ocr"
+    reusable = True
     title = "Recognise Text"
 
     def accepts(self, info: FileInfo) -> bool:

@@ -38,6 +38,8 @@ _LOUDNESS = "I=-16:TP=-1.5:LRA=11"
 
 class AudioConvert(Operation):
     id = "audio.convert"
+    reusable = True
+    only_here = ("clips", "segments", "separate")
     title = "Convert audio"
 
     def accepts(self, info: FileInfo) -> bool:

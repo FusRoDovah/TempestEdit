@@ -34,6 +34,16 @@ export function show(root) {
     measure();
   };
 
+  const place = h('div', { class: 'flex flex-col gap-gutter-sm' });
+  const drawPlace = () => place.replaceChildren(
+    labelled('FOLDER FOR TEMPORARY FILES', h('input', { type: 'text', class: 'field', readonly: true, value: state.settings.temp_dir || 'The usual place of Windows' })),
+    h('div', { class: 'flex gap-gutter-sm' }, button('Choose Folder', async () => {
+      const settings = await request('choose_temp');
+      if (settings) { state.settings = settings; drawPlace(); }
+    }), ...(state.settings.temp_dir ? [button('Usual Place', async () => { await setting('temp_dir', ''); drawPlace(); })] : [])),
+    hint('Large videos and animations need much space while they are made. A change counts from the next start.'));
+  drawPlace();
+
   const menu = h('div', { class: 'flex flex-col gap-gutter-sm' });
   const drawMenu = () => {
     const entry = (key, text) => checkbox(text, state.settings[key], async (value) => { await setting(key, value); drawMenu(); });
@@ -58,12 +68,12 @@ export function show(root) {
         number('QUALITY IN %', 'image_quality'),
         checkbox('Keep metadata', state.settings.keep_metadata, (value) => setting('keep_metadata', value)),
         hint('Used the next time TempestEdit starts.')),
-      card('Windows Explorer Menu', menu,
+      card('Windows Explorer Menu', menu, checkbox('Show TempestEdit under “Send to”', state.settings.send_to, (value) => setting('send_to', value)),
         hint('Adds TempestEdit to the menu of the right mouse button. In Windows 11 it is under “Show more options” (or press Shift while you right-click). Up to 100 files can be selected.')),
       card('Performance', number('FILES AT THE SAME TIME', 'parallel'),
         hint('More is faster, but needs more memory with large files.')),
       card('Storage', number('HISTORY ENTRIES TO KEEP', 'history_limit'),
-        h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary))),
+        h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary)), place),
       card('Helper Programs', engineLine('office', 'Office documents'), engineLine('calibre', 'Kindle and FB2 books'), engineLine('lama', 'removing objects'))));
   measure();
 }
