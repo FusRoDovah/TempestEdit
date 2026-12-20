@@ -33,10 +33,12 @@ jobs:
           node --test "tests/*.mjs"
       - name: Build
         run: python tools/build.py
+      - name: Try the installer
+        run: python tools/check_installer.py
       - name: Publish
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           awk '/^## /{n++; next} n==1' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.zip --title "TempestEdit ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/*-setup.exe dist/*.zip --title "TempestEdit ${GITHUB_REF_NAME#v}" --notes-file notes.md

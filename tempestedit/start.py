@@ -12,6 +12,10 @@ PENDING = "--pending"  # started by a copy that was about to end when something 
 
 def main() -> None:
     arguments = sys.argv[1:]
+    if arguments[:1] in (["--setup"], ["--cleanup"]):  # from the installer
+        from tempestedit.system import setup
+        setup.run(arguments)
+        return
     action, files = handoff.parse(arguments)
     if PENDING not in arguments:
         handoff.send(action, files)

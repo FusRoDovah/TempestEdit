@@ -1,5 +1,3 @@
-import sys
-
 import pytest
 from PIL import Image
 
@@ -9,7 +7,6 @@ from tempestedit.core import paths
 from tempestedit.core.errors import ProcessingError
 from tempestedit.core.presets import Presets
 from tempestedit.operations import animation, video
-from tempestedit.system import send_to
 
 
 @pytest.fixture
@@ -119,14 +116,3 @@ def test_temporary_folder_of_the_user(tmp_path, monkeypatch):
     paths.write_json(config / "settings.json", {"temp_dir": ""})
     assert paths.temp_dir() == paths.local_dir() / "temp"
     paths._chosen_temp.cache_clear()
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
-def test_send_to(tmp_path, monkeypatch):
-    monkeypatch.setenv("APPDATA", str(tmp_path))
-    monkeypatch.setattr(send_to.paths, "local_dir", lambda: tmp_path / "local")
-    send_to.add()
-    link = tmp_path / "Microsoft" / "Windows" / "SendTo" / "TempestEdit.lnk"
-    assert b"L\x00\x00\x00" == link.read_bytes()[:4]
-    send_to.remove()
-    assert not link.exists()

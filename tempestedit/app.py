@@ -20,7 +20,7 @@ from tempestedit.core.history import History
 from tempestedit.core.jobs import JobEngine
 from tempestedit.core.presets import Presets
 from tempestedit.core.settings import SettingsStore
-from tempestedit.system import calibre, explorer, inpaint, office, send_to, sevenzip, single_instance
+from tempestedit.system import calibre, explorer, inpaint, office, sevenzip, shortcuts, single_instance
 
 log = logging.getLogger("tempestedit")
 
@@ -155,6 +155,6 @@ def _refresh_menu(settings: SettingsStore) -> None:
     try:
         explorer.apply(settings.get())
         if settings.get().send_to:
-            send_to.add()
+            shortcuts.add(shortcuts.SEND_TO)
     except (OSError, ProcessingError, subprocess.SubprocessError):
         log.warning("The menu of Explorer could not be updated", exc_info=True)

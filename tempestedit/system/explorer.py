@@ -158,6 +158,14 @@ def is_current(wanted: dict[str, bool]) -> bool:
         return False
 
 
+def is_mine() -> bool:
+    """Whether the entries start this copy of the program."""
+    try:
+        return f" {_command()} [" in winreg.QueryValue(winreg.HKEY_CURRENT_USER, f"{BASE}\\{_PREFIX}")
+    except OSError:
+        return False
+
+
 def _announce() -> None:
     ctypes.windll.shell32.SHChangeNotify(_CHANGED, 0, None, None)
 

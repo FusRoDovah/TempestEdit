@@ -1,4 +1,5 @@
-"""Builds the release: a folder with TempestEdit.exe that needs no Python, packed as a ZIP file.
+"""Builds the release: a folder with TempestEdit.exe that needs no Python, packed as a ZIP file,
+and an installer.
 
 Run from anywhere:  .venv\\Scripts\\python tools\\build.py
 """
@@ -7,6 +8,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import tempfile
 import sys
 from importlib import metadata
 from pathlib import Path
@@ -44,6 +46,26 @@ def copy_licenses(folder: Path) -> None:
     shutil.copy2(texts[0], folder / "Python.txt")
 
 
+def build_installer(package: Path, icon: Path, dist: Path) -> None:
+    """Two small programs: the uninstaller, and the installer that contains it and the ZIP file."""
+    source = ROOT / "tools" / "setup"
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as temp:
+        folder = Path(temp)
+
+        def build(script: str, name: str, place: Path, *more: Path) -> None:
+            data = [part for file in (icon, *more) for part in ("--add-data", f"{file};.")]
+            PyInstaller.__main__.run([
+                str(source / script), "--name", name, "--onefile", "--windowed", "--noconfirm", "--paths", str(source), "--icon", str(icon), *data,
+                "--distpath", str(place), "--workpath", str(folder / "work"), "--specpath", str(folder)])
+
+        build("uninstall.py", "Uninstall", folder)
+        (folder / "version.txt").write_text(__version__, encoding="utf-8")
+        shutil.copyfile(package, folder / "package.zip")
+        name = f"TempestEdit-{__version__}-setup"
+        build("install.py", name, dist, folder / "package.zip", folder / "Uninstall.exe", folder / "version.txt")
+    print(f"{dist / name}.exe: {(dist / f'{name}.exe').stat().st_size / 1e6:.0f} MB")
+
+
 def main() -> None:
     fetch_tools.main()
     dist = ROOT / "dist"
@@ -65,6 +87,7 @@ def main() -> None:
     target = dist / f"TempestEdit-{__version__}-windows-x64"
     shutil.make_archive(str(target), "zip", dist, "TempestEdit")
     print(f"{target}.zip: {target.with_name(target.name + '.zip').stat().st_size / 1e6:.0f} MB")
+    build_installer(target.with_name(target.name + ".zip"), ui / "icon.ico", dist)
 
 
 if __name__ == "__main__":

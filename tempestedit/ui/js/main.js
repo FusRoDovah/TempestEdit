@@ -18,6 +18,7 @@ import * as planned from './pages/planned.js';
 import * as record from './pages/record.js';
 import * as settings from './pages/settings.js';
 import * as video from './pages/video.js';
+import { lookQuietly } from './update.js';
 import { addFiles, changed, listen, state } from './state.js';
 
 const PAGES = { home, image, gif, pdf, video, audio, document: documentPage, ebook, archive, record, convert, batch, history: historyPage, settings };
@@ -123,6 +124,8 @@ listen((what) => {
 const boot = await call('boot');
 Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges, defaults: boot.defaults, targets: boot.targets, bookTargets: boot.book_targets, archiveTargets: boot.archive_targets, conversions: boot.conversions });
 $('version').textContent = `v${boot.version} · local`;
+state.version = boot.version;
 drawOutput();
 open('home');
 poll();
+lookQuietly();

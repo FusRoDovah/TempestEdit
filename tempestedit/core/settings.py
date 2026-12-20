@@ -27,6 +27,7 @@ class Settings:
     keep_metadata: bool = True
     history_limit: int = 5000
     temp_dir: str = ""  # empty: the usual place
+    look_for_updates: bool = False  # asks GitHub once a day
     send_to: bool = False  # an entry in the menu "Send to" of Windows
     # The menu of Windows Explorer
     menu_on: bool = False

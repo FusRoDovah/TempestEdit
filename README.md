@@ -106,17 +106,23 @@ folder, links become copies of the file they point to, and the free space is che
 
 ## Explorer menu
 
-Switch it on in the settings under *Windows Explorer Menu*. Then the right mouse button offers what fits to the kind of
+Switch it on in the installer or in the settings under *Windows Explorer Menu*. Then the right mouse button offers what fits to the kind of
 file: *Convert to*, *Compress*, *Extract*, *Pack as ZIP* and the tools of TempestEdit, for up to 100 files at once. In
 Windows 11 it is under *Show more options*.
 
 The entries are only made for your user account, without administrator rights, and disappear when you switch them off.
-Do that before you delete TempestEdit.
+The uninstaller does that for
+you; if you use the ZIP file, do it before you delete TempestEdit.
 
 ## Start
 
-**Without Python:** download the ZIP file from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest),
-unpack it and start `TempestEdit.exe`. FFmpeg and 7-Zip are included. Windows may warn about an unknown publisher,
+**Installer:** download `TempestEdit-…-setup.exe` from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest) and
+start it. It installs for your user account only, without administrator rights, and can add the entries for the right mouse
+button. To update, start the installer of the new version; settings stay. Uninstall it in the list of apps of Windows.
+
+**Without installation:** download the ZIP file, unpack it and start `TempestEdit.exe`.
+
+FFmpeg and 7-Zip are included. Windows may warn about an unknown publisher,
 because the program is not signed. Windows 10 needs the
 [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which is usually installed
 already.
@@ -154,7 +160,7 @@ node --test "tests/*.mjs"
 cd tools\ui && npm install && npm run build
 ```
 
-`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.9.0` tests,
+`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP and the installer (`tools\setup`). Pushing a tag like `v0.9.0` tests,
 builds and publishes it on GitHub, with the notes from `CHANGELOG.md`.
 
 ## Keys in the timelines and for PDF pages

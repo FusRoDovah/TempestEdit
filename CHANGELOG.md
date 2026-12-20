@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0
+
+**New**
+
+- Installer: `TempestEdit-1.2.0-setup.exe` puts TempestEdit into the start menu and, if you like, into the menu of the right
+  mouse button, the menu “Send to” and on the desktop. It needs no administrator rights. Uninstall it in the list of apps
+  of Windows
+- Settings tell you about new versions, on request also once a day. This is off until you switch it on
+
+The ZIP file is still there for everybody who does not want to install anything.
+
+**Good to know**
+
+- Windows may warn about an unknown publisher, because the installer is not signed: “More info”, then “Run anyway”.
+- In Windows 11 the entries of the right mouse button are under “Show more options”.
+
 ## 1.1.0
 
 **New**

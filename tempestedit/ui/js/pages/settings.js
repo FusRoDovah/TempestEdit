@@ -1,6 +1,7 @@
 import { request, toast } from '../api.js';
 import { button, checkbox, h, heading, labelled, select, size } from '../dom.js';
 import { engineLine } from '../engine.js';
+import { updateParts } from '../update.js';
 import { changed, setting, state } from '../state.js';
 
 const card = (title, ...children) => h('section', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
@@ -74,6 +75,7 @@ export function show(root) {
         hint('More is faster, but needs more memory with large files.')),
       card('Storage', number('HISTORY ENTRIES TO KEEP', 'history_limit'),
         h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary)), place),
+      card('New Versions', ...updateParts()),
       card('Helper Programs', engineLine('office', 'Office documents'), engineLine('calibre', 'Kindle and FB2 books'), engineLine('lama', 'removing objects'))));
   measure();
 }

@@ -22,7 +22,7 @@ from tempestedit.core.player import Player
 from tempestedit.core.presets import Presets
 from tempestedit.operations import pdf_info, pdf_ocr, video
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, send_to, sevenzip, sound
+from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, sevenzip, shortcuts, sound, update
 
 log = logging.getLogger(__name__)
 
@@ -447,6 +447,19 @@ class Bridge:
     def show_file(self, path: str) -> None:
         self._show(Path(path))
 
+    # New versions -------------------------------------------------------
+
+    @_reply
+    def update_look(self, now: bool) -> str:
+        """The number of a newer version. Without `now` GitHub is only asked if the user wants that to happen by itself."""
+        if now:
+            return update.look()
+        return update.known() if self._settings.get().look_for_updates else ""
+
+    @_reply
+    def update_page(self) -> None:
+        os.startfile(update.PAGE)
+
     # Jobs ---------------------------------------------------------------
 
     @_reply
@@ -592,7 +605,7 @@ class Bridge:
         if key.startswith("menu_") and key != "menu_output":
             explorer.apply(current)
         if key == "send_to":
-            send_to.add() if current.send_to else send_to.remove()
+            (shortcuts.add if current.send_to else shortcuts.remove)(shortcuts.SEND_TO)
         return asdict(current)
 
     @_reply
