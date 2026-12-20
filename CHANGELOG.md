@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0
+
+**New: Archive Tools**
+
+- Pack files and whole folders as ZIP, 7Z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ, BZ2 or XZ: all in one archive, or one for each
+- Protect ZIP and 7Z files with a password (AES-256), hide the file names in 7Z files, split archives into parts
+- Look into archives, search in them, and unpack everything or only what you choose
+- Opens RAR, ZST, CAB, ISO, WIM, ARJ and LZH files as well
+- Unpack or convert many archives at once, check them for errors, change or remove their password
+
+**Good to know**
+
+- Unpacked files stay in their own folder, whatever names an archive contains. Files from the internet keep the mark
+  that makes Windows careful with them.
+- Windows Explorer may not open ZIP files with a password. 7-Zip and WinRAR do.
+- RAR files can only be read, because the format does not allow more.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.7.0
 
 **New: Ebook Tools**

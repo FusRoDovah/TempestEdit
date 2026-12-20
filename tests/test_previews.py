@@ -31,7 +31,7 @@ def test_inspect_searches_folders_and_reports_missing_files(tmp_path):
     (tmp_path / "a" / "y.txt").write_text("text")
     result = inspect([str(tmp_path / "a"), str(tmp_path / "gone.png")])
     assert {f["name"]: f["operations"] for f in result["files"]} == \
-        {"x.png": ["image.convert", "animation", "pdf.build"], "y.txt": ["document.convert", "document.merge", "ebook.convert"]}
+        {"x.png": ["image.convert", "animation", "pdf.build", "archive.create"], "y.txt": ["document.convert", "document.merge", "ebook.convert", "archive.create"]}
     assert len(result["problems"]) == 1
 
 

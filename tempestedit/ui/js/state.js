@@ -3,7 +3,8 @@
 import { request, toast } from './api.js';
 import { plural } from './dom.js';
 
-export const state = { settings: {}, choices: {}, ranges: {}, defaults: {}, targets: {}, bookTargets: {}, jobs: [], files: [] };
+export const state = { settings: {}, choices: {}, ranges: {}, defaults: {}, targets: {}, bookTargets: {}, archiveTargets: [], jobs: [], files: [],
+  without: new Set() };
 
 const listeners = new Set();
 export function listen(listener) {
@@ -24,6 +25,7 @@ export function addFiles(result) {
   const known = new Set(state.files.map((file) => file.path));
   const fresh = result.files.filter((file) => !known.has(file.path));
   state.files = [...state.files, ...fresh];
+  fresh.forEach((file) => state.without.delete(file.path));
   if (result.problems.length) toast(result.problems[0], true);
   else if (fresh.length) toast(`${plural(fresh.length, 'file')} added`);
   else toast(result.files.length ? 'Already in the list' : 'No files found', !result.files.length);
@@ -32,7 +34,11 @@ export function addFiles(result) {
 
 export function removeFiles(paths) {
   const gone = new Set(paths);
+  const removed = state.files.filter((file) => gone.has(file.path));
   state.files = state.files.filter((file) => !gone.has(file.path));
+  // Folders are packed as a whole, so files that were taken out of them are remembered.
+  const folders = new Set(state.files.map((file) => file.folder).filter(Boolean));
+  removed.forEach((file) => { if (folders.has(file.folder)) state.without.add(file.path); });
   changed('files');
 }
 

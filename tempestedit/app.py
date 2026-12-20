@@ -10,7 +10,7 @@ from logging.handlers import RotatingFileHandler
 
 from tempestedit import APP_NAME
 from tempestedit.core import media, paths
-from tempestedit.system import calibre, office
+from tempestedit.system import calibre, office, sevenzip
 
 log = logging.getLogger("tempestedit")
 
@@ -64,5 +64,6 @@ def main() -> None:
     media.stop_all()
     office.stop_all()
     calibre.stop_all()
+    sevenzip.stop_all()
     paths.clear_folder(paths.temp_dir())
     log.info("Closed")

@@ -5,19 +5,27 @@ The extension only decides where the content cannot, for example between plain t
 
 from __future__ import annotations
 
+import bz2
+import gzip
+import lzma
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
 IMAGE, VIDEO, AUDIO, PDF = "image", "video", "audio", "pdf"
 DOCUMENT, EBOOK, ARCHIVE, UNKNOWN = "document", "ebook", "archive", "unknown"
-SUBTITLE = "subtitle"
+SUBTITLE, FOLDER = "subtitle", "folder"
+
+# Formats that only compress one file. With a TAR in it they are called TAR.GZ and so on.
+SINGLE = ("gz", "bz2", "xz", "zst", "z")
+TARS = tuple(f"tar.{name}" for name in SINGLE)
 
 # Different spellings of the same format.
 ALIASES = {"jpeg": "jpg", "jpe": "jpg", "jfif": "jpg", "tif": "tiff", "heif": "heic",
            "htm": "html", "markdown": "md", "mpg": "mpeg", "m2ts": "ts", "aif": "aiff",
-           "oga": "ogg", "tgz": "gz", "tbz2": "bz2", "txz": "xz", "azw": "azw3",
+           "oga": "ogg", "azw": "azw3",
            "tsv": "csv", "docm": "docx", "xlsm": "xlsx", "pptm": "pptx", "dot": "doc", "xlt": "xls",
            "pot": "ppt", "pps": "ppt", "text": "txt", "xhtml": "html"}
 
@@ -43,6 +51,12 @@ _MAGIC: tuple[tuple[int, bytes, str, str], ...] = (
     (0, b"\x1f\x8b", "gz", ARCHIVE),
     (0, b"BZh", "bz2", ARCHIVE),
     (0, b"\xfd7zXZ\x00", "xz", ARCHIVE),
+    (0, b"\x28\xb5\x2f\xfd", "zst", ARCHIVE),
+    (0, b"\x1f\x9d", "z", ARCHIVE),
+    (0, b"MSCF\0\0\0\0", "cab", ARCHIVE),
+    (0, b"MSWIM\0\0\0", "wim", ARCHIVE),
+    (0, b"\x60\xea", "arj", ARCHIVE),
+    (2, b"-lh", "lzh", ARCHIVE),
     (257, b"ustar", "tar", ARCHIVE),
 )
 _BRANDS = {b"avif": ("avif", IMAGE), b"avis": ("avif", IMAGE), b"heic": ("heic", IMAGE),
@@ -92,6 +106,22 @@ def _zip_based(path: Path) -> tuple[str, str]:
     return "zip", ARCHIVE
 
 
+def _with_tar(path: Path, fmt: str) -> str:
+    """Look whether the compressed file is a TAR."""
+    opener = {"gz": gzip.open, "bz2": bz2.open, "xz": lzma.open}.get(fmt)
+    if opener:
+        try:
+            with opener(path, "rb") as file:
+                head = file.read(512)
+            if head[257:262] == b"ustar":
+                return f"tar.{fmt}"
+        except (OSError, EOFError, ValueError, lzma.LZMAError, zlib.error):
+            pass  # damaged: the name decides
+    name = path.name.lower()
+    tar = name.endswith((f".tar.{fmt}", f".t{fmt}", {"z": ".taz", "bz2": ".tbz"}.get(fmt, f".t{fmt}")))
+    return f"tar.{fmt}" if tar else fmt
+
+
 def _identify(path: Path) -> tuple[str, str]:
     with path.open("rb") as file:
         head = file.read(4096)
@@ -131,7 +161,7 @@ def _identify(path: Path) -> tuple[str, str]:
         return "bmp", IMAGE
     for offset, magic, fmt, kind in _MAGIC:
         if head[offset:offset + len(magic)] == magic:
-            return ("azw3", kind) if fmt == "mobi" and named == "azw3" else (fmt, kind)
+            return _with_tar(path, fmt) if fmt in SINGLE else fmt, kind
     if head[:1] == b"\x47" and head[188:189] == b"\x47" and head[376:377] == b"\x47":
         return "ts", VIDEO
     if head[:3] == b"ID3":
@@ -141,6 +171,11 @@ def _identify(path: Path) -> tuple[str, str]:
         # Both start with a sync word; layer 00 is reserved in MP3 and used by AAC.
         return ("aac" if head[1] & 0x06 == 0 else "mp3"), AUDIO
 
+    if named in ("iso", "img"):
+        with path.open("rb") as file:
+            file.seek(32769)
+            if file.read(5) in (b"CD001", b"BEA01"):
+                return "iso", ARCHIVE
     if b"\x00" not in head or head[:2] in (b"\xff\xfe", b"\xfe\xff"):
         if b"<svg" in head.lower() and named not in ("html", "md"):
             return "svg", IMAGE
@@ -210,5 +245,7 @@ def _is_animated(path: Path, fmt: str) -> bool:
 
 
 def detect(path: Path) -> FileInfo:
+    if path.is_dir():
+        return FileInfo(path, "folder", FOLDER, 0)
     fmt, kind = _identify(path)
     return FileInfo(path, fmt, kind, path.stat().st_size, _is_animated(path, fmt))

@@ -12,18 +12,19 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit import __version__, operations
-from tempestedit.core import documents, ebooks, gif_facts, media, paths, pdf, previews
+from tempestedit.core import archives, documents, ebooks, gif_facts, media, paths, pdf, previews
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import Cancelled, ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import calibre, fonts, office
+from tempestedit.system import calibre, fonts, office, sevenzip
 
 log = logging.getLogger(__name__)
 
 MAX_IMPORT = 5000
+MAX_LISTED = 30_000
 _ENGINES = {"office": office, "calibre": calibre}
 _TYPES = {
     "image": ("Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff;*.avif;*.gif)",),
@@ -54,21 +55,22 @@ def _first(chosen: Any) -> str:
 
 def inspect(given: list[str]) -> dict[str, Any]:
     """Detect the given files; folders are searched with everything below them."""
-    files: list[Path] = []
+    files: dict[Path, Path | None] = {}  # with the folder they came with
     for entry in map(Path, given):
         if entry.is_dir():
-            files += sorted(child for child in entry.rglob("*") if child.is_file())
+            for child in sorted(child for child in entry.rglob("*") if child.is_file()):
+                files.setdefault(child, entry)
         else:
-            files.append(entry)
+            files.setdefault(entry, None)
     found, problems = [], []
-    for file in list(dict.fromkeys(files))[:MAX_IMPORT]:
+    for file, folder in list(files.items())[:MAX_IMPORT]:
         try:
             info = detect(file)
         except OSError as exc:
             problems.append(f"{file.name}: {describe(exc)}")
             continue
         found.append({"path": str(file), "name": file.name, "format": info.format,
-                      "kind": info.kind, "size": info.size, "mislabeled": info.mislabeled,
+                      "kind": info.kind, "size": info.size, "folder": str(folder) if folder else "", "mislabeled": info.mislabeled,
                       "animated": info.animated,
                       "operations": [op.id for op in operations.OPERATIONS.values()
                                      if op.accepts(info)]})
@@ -250,6 +252,26 @@ class Bridge:
     def ebook_facts(self, path: str) -> dict[str, Any]:
         return previews.ebook_facts(Path(path), self._preview_dir)
 
+    # Archives -----------------------------------------------------------
+
+    @_reply
+    def archive_list(self, path: str, password: str) -> dict[str, Any]:
+        info = detect(Path(path))
+        try:
+            facts, entries = archives.read(info.path, info.format, password)
+        except sevenzip.NeedsPassword as exc:
+            return {"locked": str(exc)}
+        files = [entry for entry in entries if not entry.folder]
+        return {"method": facts.get("Method", ""), "comment": facts.get("Comment", ""), "files": len(files),
+                "folders": len(entries) - len(files), "size": sum(entry.size or 0 for entry in files),
+                "encrypted": any(entry.encrypted for entry in entries), "links": sum(entry.link is not None for entry in files),
+                "entries": [[entry.path, entry.folder, entry.size, entry.modified, entry.encrypted]
+                            for entry in entries[:MAX_LISTED]], "more": max(0, len(entries) - MAX_LISTED)}
+
+    @_reply
+    def archive_check(self, path: str, password: str) -> None:
+        archives.check(Path(path), password)
+
     # Programs that are downloaded when they are needed -------------------
 
     @_reply
@@ -279,6 +301,7 @@ class Bridge:
                 "targets": {fmt: documents.targets(fmt) for fmt in (
                     *documents.WRITER, *documents.PLAIN, *documents.SHEETS, *documents.SLIDES, "pdf")},
                 "book_targets": {fmt: ebooks.targets(fmt) for fmt in ebooks.SOURCES},
+                "archive_targets": archives.TARGETS,
                 "settings": asdict(self._settings.get())}
 
     @_reply
@@ -352,7 +375,7 @@ class Bridge:
     def history_repeat(self, entry: int) -> None:
         found = self._entry(entry)
         source = Path(found["source"])
-        if not source.is_file():
+        if not source.exists():
             raise ProcessingError("The original file was moved or deleted")
         operation = operations.find(found["operation"])
         if operation.secrets and found["options"].get("mode") == "protect":

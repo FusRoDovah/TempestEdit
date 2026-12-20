@@ -82,8 +82,9 @@ def publish(work: Path, folder: Path, stem: str) -> Path:
     """Move a finished file or folder to its final place under a free name."""
     if work.is_dir():
         return _publish_folder(work, folder, stem)
-    target = claim(folder, stem, work.suffix)
-    staged = target.with_name(f".{work.parent.name}{work.suffix}.part")
+    suffix = ".tar" * (Path(work.stem).suffix == ".tar") + work.suffix
+    target = claim(folder, stem, suffix)
+    staged = target.with_name(f".{work.parent.name}{suffix}.part")
     try:
         shutil.move(work, staged)  # may cross drives, so it is not atomic
         os.replace(staged, target)

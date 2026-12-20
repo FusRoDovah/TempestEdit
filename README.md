@@ -3,8 +3,8 @@
 Windows app to edit, convert and compress files. Everything runs on your own computer; no file is
 uploaded.
 
-**Status:** early development. Images, animations, PDF files, documents, ebooks, video
-and audio work. Archives are planned and marked as *soon* in the app.
+**Status:** early development. Images, animations, PDF files, documents, ebooks, archives,
+video and audio work. What is still planned is marked as *soon* in the app.
 
 ## What works
 
@@ -30,6 +30,7 @@ and audio work. Archives are planned and marked as *soon* in the app.
 - Merge, split and shrink documents, and see, change or remove their metadata
 - Convert ebooks between EPUB, Kindle, FB2, PDF and other formats, change their metadata and cover, and check EPUB
   files, see [Ebooks](#ebooks)
+- Pack, open, unpack and convert archives, see [Archives](#archives)
 - Preview with the exact size and quality of the result before saving
 - Many files at once, with progress, cancel and retry
 - Searchable history; every entry can be repeated
@@ -85,16 +86,26 @@ never touched.
 
 Books with copy protection (DRM) are recognised and left alone.
 
+## Archives
+
+| | |
+| --- | --- |
+| Create | ZIP, 7Z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ, GZ, BZ2, XZ; with password (ZIP, 7Z), hidden names (7Z) and in parts (ZIP, 7Z) |
+| Open, unpack, convert from | all of these, and RAR, ZST, Z, CAB, ISO, WIM, ARJ, LZH |
+
+The work is done by [7-Zip](https://www.7-zip.org/), which is included. Archives cannot write outside of their own
+folder, links become copies of the file they point to, and the free space is checked before unpacking.
+
 ## Start
 
 **Without Python:** download the ZIP file from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest),
-unpack it and start `TempestEdit.exe`. FFmpeg is included. Windows may warn about an unknown publisher,
+unpack it and start `TempestEdit.exe`. FFmpeg and 7-Zip are included. Windows may warn about an unknown publisher,
 because the program is not signed. Windows 10 needs the
 [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which is usually installed
 already.
 
 **From source:** double-click `TempestEdit.bat`. The first start installs the dependencies and downloads
-[FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (about 90 MB) into `bin`. Required: Windows 10/11
+[FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (about 90 MB) and [7-Zip](https://github.com/ip7z/7zip/releases) into `bin`. Required: Windows 10/11
 and Python 3.11 or newer.
 
 Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
@@ -104,8 +115,8 @@ Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
 
 | Folder | Content |
 | --- | --- |
-| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, documents, ebooks, history, settings |
-| `tempestedit/system` | Windows, LibreOffice, Calibre, Edge, fonts |
+| `tempestedit/core` | File detection, job engine, frame store, FFmpeg, PDF, documents, ebooks, archives, history, settings |
+| `tempestedit/system` | Windows, 7-Zip, LibreOffice, Calibre, Edge, fonts |
 | `tempestedit/operations` | One module per operation, all with the same interface |
 | `tempestedit/ui` | The interface, plain HTML and JavaScript modules |
 | `tempestedit/bridge.py` | The functions the interface can call |
@@ -124,7 +135,7 @@ node --test "tests/*.mjs"
 cd tools\ui && npm install && npm run build
 ```
 
-`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.7.0` tests,
+`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.8.0` tests,
 builds and publishes it on GitHub, with the notes from `CHANGELOG.md`.
 
 ## Keys in the timelines and for PDF pages
@@ -146,5 +157,5 @@ Bundled fonts keep their own licenses: Space Grotesk and Space Mono (SIL Open Fo
 (Ubuntu Font Licence), Material Symbols (Apache License 2.0). PDF files are
 handled by [pikepdf](https://github.com/pikepdf/pikepdf) with qpdf (MPL 2.0, Apache License 2.0) and
 [PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). FFmpeg is downloaded separately and is
-licensed under the GPL 3.0. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0),
+licensed under the GPL 3.0. 7-Zip is licensed under the LGPL, with a restriction for its RAR code. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0),
 and Calibre from its own website (GPL 3.0).

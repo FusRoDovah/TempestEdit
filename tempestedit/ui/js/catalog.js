@@ -66,8 +66,12 @@ export const SECTIONS = [
     ['Ebook Metadata & Cover', 'Title, author, series, tags, cover', 'sell', 'metadata'],
     ['Check EPUB', 'Find mistakes, see the table of contents', 'info', 'extract'],
   ] },
-  { id: 'archive', title: 'Archive Tools', icon: 'folder_zip', planned: [
-    'Create archives', 'Extract archives', 'Convert archives'] },
+  { id: 'archive', title: 'Archive Tools', icon: 'folder_zip', tools: [
+    ['Create Archive', 'ZIP, 7Z, TAR.GZ and more, with password', 'folder_zip', 'create'],
+    ['Extract Archive', 'Also RAR, ISO and CAB, all or chosen files', 'folder_open', 'extract'],
+    ['Look into Archive', 'See, search and check without unpacking', 'info', 'extract'],
+    ['Convert Archive', 'Between ZIP, 7Z and TAR, change the password', 'transform', 'convert'],
+  ] },
   { id: 'convert', title: 'File Conversion', icon: 'transform', planned: [
     'One place to convert any file into every format that is possible for it'] },
   { id: 'batch', title: 'Batch Processing', icon: 'layers' },
