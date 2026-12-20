@@ -17,7 +17,7 @@ from tempestedit.core import documents, ebooks, media, packages, paths, pdf, web
 from tempestedit.core.detect import IMAGE, FileInfo, detect
 from tempestedit.core.errors import Cancelled, ProcessingError
 from tempestedit.operations import animation
-from tempestedit.operations.image_convert import to_rgb, open_image
+from tempestedit.operations.image_convert import READABLE, open_image, to_rgb
 from tempestedit.system.downloads import Missing
 
 _SIDE = 1100
@@ -207,10 +207,9 @@ class Documents:
     def view(self, operation_id: str, file: Path, options: dict[str, Any], side: str, index: int) -> dict[str, Any]:
         """One page of the document or of its converted version: a picture or text."""
         operation = operations.find(operation_id)
-        options = operation.clean({**options, "format": options.get("format", "pdf") if side == "result" else "pdf"})
         info = detect(file)
-        if side != "result":  # as it is, so only the password matters
-            options = operation.clean({"password": options["password"]})
+        # The original is shown as it is, so only the password matters.
+        options = operation.clean(options) if side == "result" else {"password": str(options.get("password") or "")}
         key = repr((operation_id, file, info.size, file.stat().st_mtime_ns, side, options))
         self._wanted = key
 
@@ -241,12 +240,15 @@ class Documents:
     def _make(operation: operations.Operation, info: FileInfo, options: dict[str, Any], side: str, folder: Path,
               step: Callable[[float], None]) -> tuple[list[Path], int]:
         if side != "result":
+            if info.kind == IMAGE:
+                return [info.path], info.size
             return [_as_pdf(info.path, info.format, folder, step, options["password"])], info.size
         operation.check(info)
-        result = operation.work(info, options, folder, operations.Context(report=step))  # type: ignore[attr-defined]
+        # work() says what is missing, while run() would download it.
+        result = getattr(operation, "work", operation.run)(info, options, folder, operations.Context(report=step))
         size = paths.size(result)
         files = sorted(entry for entry in result.iterdir() if entry.is_file()) if result.is_dir() else [result]
-        if files[0].suffix[1:] in ("md", "txt", "csv", "pdf", *documents.PICTURES):
+        if files[0].suffix[1:] in ("md", "txt", "csv", "pdf", *READABLE):
             return files, size
         shown = folder / "shown"
         shown.mkdir()
@@ -261,7 +263,12 @@ class Documents:
             with pdf.Pages(files[0]) as pages:
                 return {"count": len(pages), "url": _data_url(pages.picture(min(index, len(pages) - 1), side=_SIDE))}
         file = files[min(index, len(files) - 1)]
-        if file.suffix[1:] in documents.PICTURES:
+        info = detect(file)
+        if info.animated:
+            if info.size > _MAX_SHOWN:
+                raise ProcessingError("This animation is too large for the preview")
+            return {"count": len(files), "url": _encoded(file.read_bytes(), _MIME[info.format])}
+        if info.kind == IMAGE:
             return {"count": len(files), "url": picture(file)["url"]}
         text = web.read_text(file)
         return {"count": len(files), "text": text[:_MAX_TEXT] + ("\n…" if len(text) > _MAX_TEXT else "")}

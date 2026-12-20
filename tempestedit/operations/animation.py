@@ -163,7 +163,7 @@ class Animation(Operation):
         if fmt in GIFS and options["lossy"]:
             parts.append(f"lossy {options['lossy']}%")
         if options["total_ms"]:
-            parts.append(f"{options['length'] / 1000:g} s long")
+            parts.append(f"{options['total_ms'] / 1000:g} s long")
         elif options["speed"] != 100:
             parts.append(f"speed {options['speed']}%")
         for key, text in (("reverse", "reversed"), ("boomerang", "there and back"), ("crossfade", "crossfade"),

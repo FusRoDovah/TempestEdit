@@ -11,7 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from tempestedit import __version__, operations
+from tempestedit import __version__, conversions, operations
 from tempestedit.core import archives, documents, ebooks, gif_facts, media, paths, pdf, previews
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import Cancelled, ProcessingError, describe
@@ -71,7 +71,7 @@ def inspect(given: list[str]) -> dict[str, Any]:
             continue
         found.append({"path": str(file), "name": file.name, "format": info.format,
                       "kind": info.kind, "size": info.size, "folder": str(folder) if folder else "", "mislabeled": info.mislabeled,
-                      "animated": info.animated,
+                      "animated": info.animated, "targets": conversions.targets(info),
                       "operations": [op.id for op in operations.OPERATIONS.values()
                                      if op.accepts(info)]})
     if len(files) > MAX_IMPORT:
@@ -272,6 +272,31 @@ class Bridge:
     def archive_check(self, path: str, password: str) -> None:
         archives.check(Path(path), password)
 
+    # File conversion ----------------------------------------------------
+
+    @_reply
+    def conversion_targets(self, path: str) -> list[str]:
+        return conversions.possible(Path(path))
+
+    @_reply
+    def conversion_view(self, path: str, target: str, quality: str, side: str, index: int) -> dict[str, Any]:
+        operation, options = conversions.resolve(detect(Path(path)), target, quality)
+        return self._documents.view(operation, Path(path), options, side, index)
+
+    @_reply
+    def conversion_program(self, path: str, target: str) -> str:
+        return conversions.program(detect(Path(path)), target)
+
+    @_reply
+    def convert(self, files: list[str], target: str, quality: str) -> None:
+        """Files that need the same operation with the same options become one job."""
+        groups: dict[str, tuple[str, dict[str, Any], list[Path]]] = {}
+        for file in map(Path, files):
+            operation, options = conversions.resolve(detect(file), target, quality)
+            groups.setdefault(repr((operation, options)), (operation, options, []))[2].append(file)
+        for operation, options, paths_ in groups.values():
+            self._engine.submit(operation, paths_, options)
+
     # Programs that are downloaded when they are needed -------------------
 
     @_reply
@@ -302,6 +327,7 @@ class Bridge:
                     *documents.WRITER, *documents.PLAIN, *documents.SHEETS, *documents.SLIDES, "pdf")},
                 "book_targets": {fmt: ebooks.targets(fmt) for fmt in ebooks.SOURCES},
                 "archive_targets": archives.TARGETS,
+                "conversions": {name: target._asdict() for name, target in conversions.CATALOG.items()},
                 "settings": asdict(self._settings.get())}
 
     @_reply

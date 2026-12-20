@@ -26,9 +26,10 @@ function fileList(open) {
   const pdfs = count('pdf');
   return [h('section', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' },
     h('div', { class: 'flex items-center justify-between gap-gutter-md' },
-      h('h2', { class: 'font-headline text-headline-md' }, plural(state.files.length, 'file')),
+      h('h2', { class: 'font-headline text-headline-md shrink-0' }, plural(state.files.length, 'file')),
       h('div', { class: 'flex flex-wrap justify-end gap-gutter-sm' },
         button('Clear', () => removeFiles(state.files.map((file) => file.path))),
+        state.files.some((file) => file.targets.length) && button('Convert', () => open('convert'), true),
         moving > 0 && button(`Open GIF & Animation (${moving})`, () => open('gif'), true),
         count('audio') > 0 && button(`Open Audio Tools (${count('audio')})`, () => open('audio'), true),
         count('video') > 0 && button(`Open Video Tools (${count('video')})`, () => open('video'), true),

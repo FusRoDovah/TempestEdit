@@ -6,6 +6,7 @@ import { h, icon } from './dom.js';
 import * as archive from './pages/archive.js';
 import * as audio from './pages/audio.js';
 import * as batch from './pages/batch.js';
+import * as convert from './pages/convert.js';
 import * as documentPage from './pages/document.js';
 import * as ebook from './pages/ebook.js';
 import * as historyPage from './pages/history.js';
@@ -18,7 +19,7 @@ import * as settings from './pages/settings.js';
 import * as video from './pages/video.js';
 import { addFiles, changed, listen, state } from './state.js';
 
-const PAGES = { home, image, gif, pdf, video, audio, document: documentPage, ebook, archive, batch, history: historyPage, settings };
+const PAGES = { home, image, gif, pdf, video, audio, document: documentPage, ebook, archive, convert, batch, history: historyPage, settings };
 const $ = (id) => document.getElementById(id);
 let current = null;
 let leave = () => {};
@@ -88,7 +89,7 @@ async function poll() {
       if (event.kind === 'files') {
         addFiles(event);
         // Files dropped on a page that has no use for them are sorted on the start page.
-        if (!['home', 'image', 'gif', 'pdf', 'video', 'audio', 'document', 'ebook', 'archive'].includes(current)) open('home');
+        if (!['home', 'image', 'gif', 'pdf', 'video', 'audio', 'document', 'ebook', 'archive', 'convert'].includes(current)) open('home');
       } else toast(event.text, event.kind === 'error');
     }
   } finally {
@@ -113,7 +114,7 @@ listen((what) => {
 });
 
 const boot = await call('boot');
-Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges, defaults: boot.defaults, targets: boot.targets, bookTargets: boot.book_targets, archiveTargets: boot.archive_targets });
+Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges, defaults: boot.defaults, targets: boot.targets, bookTargets: boot.book_targets, archiveTargets: boot.archive_targets, conversions: boot.conversions });
 $('version').textContent = `v${boot.version} · local`;
 drawOutput();
 open('home');

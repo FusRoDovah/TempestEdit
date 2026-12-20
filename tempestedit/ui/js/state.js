@@ -3,7 +3,7 @@
 import { request, toast } from './api.js';
 import { plural } from './dom.js';
 
-export const state = { settings: {}, choices: {}, ranges: {}, defaults: {}, targets: {}, bookTargets: {}, archiveTargets: [], jobs: [], files: [],
+export const state = { settings: {}, choices: {}, ranges: {}, defaults: {}, targets: {}, bookTargets: {}, archiveTargets: [], conversions: {}, jobs: [], files: [],
   without: new Set() };
 
 const listeners = new Set();

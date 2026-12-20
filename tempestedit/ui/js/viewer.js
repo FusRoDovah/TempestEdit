@@ -7,9 +7,10 @@ import { removeFiles } from './state.js';
 
 /**
  * operation: whose result is shown. options(): its current options. compare: offer the result.
- * Returns { element, show(), later(), side(), stop() }.
+ * load(side, page) can get the pages from somewhere else. Returns { element, show(), later(), side(), stop() }.
  */
-export function viewer({ file, operation, options, compare, program }) {
+export function viewer({ file, operation, options, compare, program,
+  load = (side, page) => call('document_view', operation, file.path, { ...options() }, side, page) }) {
   let alive = true;
   let page = 0;
   let count = 1;
@@ -35,7 +36,7 @@ export function viewer({ file, operation, options, compare, program }) {
     const current = () => alive && mine === asked;
     const waiting = setTimeout(() => { if (current()) say('Creating preview…'); }, 600);
     try {
-      const shown = await call('document_view', operation, file.path, { ...options() }, side, page);
+      const shown = await load(side, page);
       if (!current()) return;
       if (shown.missing) throw new Error(`A preview is possible as soon as ${program} is there.`);
       count = shown.count;

@@ -72,8 +72,9 @@ export const SECTIONS = [
     ['Look into Archive', 'See, search and check without unpacking', 'info', 'extract'],
     ['Convert Archive', 'Between ZIP, 7Z and TAR, change the password', 'transform', 'convert'],
   ] },
-  { id: 'convert', title: 'File Conversion', icon: 'transform', planned: [
-    'One place to convert any file into every format that is possible for it'] },
+  { id: 'convert', title: 'File Conversion', icon: 'transform', tools: [
+    ['Convert Any File', 'Shows every format that is possible', 'transform'],
+  ] },
   { id: 'batch', title: 'Batch Processing', icon: 'layers' },
   { id: 'history', title: 'History', icon: 'history' },
   { id: 'settings', title: 'Settings', icon: 'settings' },
