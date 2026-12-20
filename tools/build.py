@@ -22,12 +22,13 @@ from tempestedit import __version__  # noqa: E402
 
 def copy_licenses(folder: Path) -> None:
     """The licence texts of all Python packages that the program contains."""
-    waiting = re.findall(r"^[\w-]+", (ROOT / "requirements.txt").read_text(encoding="utf-8"), re.MULTILINE)
+    waiting = re.findall(r"^[\w.-]+", (ROOT / "requirements.txt").read_text(encoding="utf-8"), re.MULTILINE)
     done = {"pyinstaller"}
     for name in waiting:  # grows while it is walked through
-        if name.lower() in done:
+        plain = re.sub(r"[-_.]+", "-", name).lower()
+        if plain in done:
             continue
-        done.add(name.lower())
+        done.add(plain)
         try:
             package = metadata.distribution(name)
         except metadata.PackageNotFoundError:
@@ -54,7 +55,7 @@ def main() -> None:
         str(start), "--name", "TempestEdit", "--windowed", "--noconfirm", "--clean",
         "--paths", str(ROOT), "--icon", str(ui / "icon.ico"), "--add-data", f"{ui};tempestedit/ui",
         "--add-data", f"{ROOT / 'tempestedit' / 'system' / 'office_worker.py'};tempestedit/system",
-        "--hidden-import", "tempestedit.app", "--collect-all", "pypdfium2_raw", "--collect-all", "pypdfium2", "--collect-submodules", "fontTools.ttLib.tables", "--exclude-module", "tkinter",
+        "--hidden-import", "tempestedit.app", "--collect-all", "pypdfium2_raw", "--collect-all", "pypdfium2", "--collect-submodules", "fontTools.ttLib.tables", "--collect-all", "winrt", "--exclude-module", "tkinter",
         "--distpath", str(dist), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build")])
     folder = dist / "TempestEdit"
     shutil.copytree(ROOT / "bin", folder / "bin")

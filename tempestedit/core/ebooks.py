@@ -80,7 +80,8 @@ def to_epub(source: Path, fmt: str, options: dict[str, Any], folder: Path, step:
                     values[key] = str(opened.docinfo[name]).strip()
         html = pdf_flow.to_html(source, step, images=options["images"])
         if not html:
-            raise ProcessingError("There is no text in this PDF. Scans only contain pictures of it")
+            raise ProcessingError("There is no text in this PDF. Scans only contain pictures of it. Use Text Recognition "
+                                  "in PDF Tools first")
         cover = _first_page(source, folder) if options["first_page"] else None
     elif fmt == "txt":
         html = epub.text_as_html(web.read_text(source))

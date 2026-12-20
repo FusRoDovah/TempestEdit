@@ -18,9 +18,9 @@ from tempestedit.core.errors import Cancelled, ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
-from tempestedit.operations import pdf_info
+from tempestedit.operations import pdf_info, pdf_ocr
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import calibre, explorer, fonts, office, sevenzip
+from tempestedit.system import calibre, explorer, fonts, ocr, office, sevenzip
 
 log = logging.getLogger(__name__)
 
@@ -89,6 +89,7 @@ class Bridge:
         self._settings = settings
         self._history = history
         self._preview_dir = preview_dir
+        self._compared = previews.Compared()
         self._compressed = previews.Compressed(preview_dir)
         self._documents = previews.Documents(preview_dir)
         self._player = Player(preview_dir)
@@ -258,6 +259,23 @@ class Bridge:
     def pdf_form(self, path: str) -> list[dict[str, Any]]:
         with pdf.open_pdf(Path(path), look=True) as opened:
             return pdf_form.describe(opened)
+
+    @_reply
+    def ocr_languages(self) -> dict[str, Any]:
+        return {"languages": ocr.languages(), "standard": ocr.standard()}
+
+    @_reply
+    def ocr_settings(self) -> None:
+        """Languages are added in the settings of Windows."""
+        os.startfile("ms-settings:regionlanguage")
+
+    @_reply
+    def pdf_recognise(self, path: str, index: int, language: str) -> dict[str, Any]:
+        return pdf_ocr.look(Path(path), index, language)
+
+    @_reply
+    def pdf_compare(self, first: str, second: str) -> dict[str, Any]:
+        return self._compared.view(Path(first), Path(second))
 
     @_reply
     def pdf_facts(self, path: str) -> dict[str, Any]:

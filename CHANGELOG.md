@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.11.0
+
+**New: text recognition (OCR)**
+
+- Scanned PDF files become searchable: the pages keep their look, and their text can be found, marked and copied
+- Photos and pictures of text become searchable PDF files or plain text, also under File Conversion
+- Sideways and upside down pages are found and set upright, and pages that were scanned a little crooked are read, too
+- See what was recognised on every page before you save it
+- It uses the recognition that is part of Windows, so nothing is downloaded and nothing leaves your computer
+
+**New: compare two PDF files**
+
+- Both versions are shown side by side with everything that was removed or added
+- Pages with the same text are also compared as pictures, so changed drawings and signatures are found
+- Pages that were added or removed do not confuse the comparison
+- Save the result as a PDF report
+
+**Good to know**
+
+- Windows can only recognise languages that are installed in its settings. "Add Languages" opens the right page.
+- Recognised text is never perfect. Check numbers and names before you rely on them. Handwriting is mostly not read.
+- Scans are compared as pictures. Two scans of the same paper always look a little different, so recognise
+  their text first.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.10.0
 
 **New: edit PDF files**

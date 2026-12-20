@@ -84,7 +84,7 @@ export const edit = (root, page) => withFile(root, page, (file, info) => {
     ({ words, lines } = found);
     known = wanted;
     const missing = tool === 'replace' ? !lines.length : !words.length;
-    if (missing) hint.textContent = words.length ? 'The text of this page cannot be changed, only marked.' : 'This page has no text. It probably is a scan.';
+    if (missing) hint.textContent = words.length ? 'The text of this page cannot be changed, only marked.' : 'This page has no text. It probably is a scan. Text Recognition can read it.';
     drawLayer();
   }
 

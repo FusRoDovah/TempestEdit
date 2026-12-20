@@ -68,6 +68,10 @@ def test_everything_offered_works(sources, tmp_path, monkeypatch, name):
             continue
         work = tmp_path / str(number)
         work.mkdir()
+        if (name, target) == ("still.png", "txt"):  # there is none in this picture
+            with pytest.raises(ProcessingError, match="text"):
+                convert(sources / name, target, work)
+            continue
         result = convert(sources / name, target, work)
         if target == "folder":
             assert result.is_dir()

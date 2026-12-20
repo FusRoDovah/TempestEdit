@@ -184,7 +184,7 @@ export const convert = (root, page) => tool(root, page, {
     values.format !== 'files' && ranges('PAGES', values, set, 'All'),
     ['png', 'jpg', 'tiff'].includes(values.format) && labelled('RESOLUTION', select([[72, '72 DPI (screen)'], [150, '150 DPI'], [300, '300 DPI (print)'], [600, '600 DPI']], values.dpi, (value) => set('dpi', Number(value)))),
     values.format === 'jpg' && slider('QUALITY', values, 'quality', [10, 100], set),
-    values.format === 'txt' && note('Takes out the text of the document. Scanned pages contain only pictures of text.'),
+    values.format === 'txt' && note('Takes out the text of the document. For scanned pages, use Text Recognition.'),
     ['png', 'jpg', 'images', 'files'].includes(values.format) && note('Several files are saved in a folder of their own.'),
   ].filter(Boolean),
 });

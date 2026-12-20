@@ -69,7 +69,7 @@ def _text(source: pdfs.Pages, pages: list[int], folder: Path, context: Context) 
         context.step(done / len(pages))
         texts.append(source.text(page).strip())
     if not any(texts):
-        raise ProcessingError("There is no text in these pages. Scans only contain pictures of it")
+        raise ProcessingError("There is no text in these pages. Scans only contain pictures of it. Use Text Recognition")
     target = folder / "result.txt"
     target.write_text("\n\n".join(texts) + "\n", encoding="utf-8")
     return target

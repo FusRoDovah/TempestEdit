@@ -142,8 +142,10 @@ class _Embedded:
 class Fonts:
     """The fonts a document gets. finish() has to be called before it is saved."""
 
-    def __init__(self, pdf: Pdf) -> None:
+    def __init__(self, pdf: Pdf, strict: bool = True) -> None:
+        """Not strict is for text that is only found, not read: letters without a font are left out."""
         self._pdf = pdf
+        self._strict = strict
         self._embedded: dict[str, _Embedded] = {}
 
     def runs(self, text: str, path: str) -> list[tuple[_Embedded, list[int]]]:
@@ -152,9 +154,14 @@ class Fonts:
         for char in unicodedata.normalize("NFC", text):
             if ord(char) in _INVISIBLE:
                 continue
-            if unicodedata.bidirectional(char) in ("R", "AL") or 0x0900 <= ord(char) <= 0x0DFF:
+            if self._strict and unicodedata.bidirectional(char) in ("R", "AL") or 0x0900 <= ord(char) <= 0x0DFF:
                 raise ProcessingError("Arabic, Hebrew and Indian scripts cannot be written yet")
-            font = self._font_for("\u0020" if char in "\u00a0\t" else char, path)
+            try:
+                font = self._font_for("\u0020" if char in "\u00a0\t" else char, path)
+            except ProcessingError:
+                if self._strict:
+                    raise
+                continue
             glyph = font.face.glyphs.get(ord(char)) or font.face.glyphs.get(0x20, 0)
             font.used.setdefault(glyph, " " if char == "\t" else char)
             if result and result[-1][0] is font:

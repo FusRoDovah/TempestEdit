@@ -192,7 +192,8 @@ def _from_pdf(source: Path, target: Path, options: dict[str, Any], folder: Path,
         return target
     body = pdf_flow.to_html(source, _part(step, 0, 0.7), images=options["images"] and wanted != "txt")
     if not body:
-        raise ProcessingError("There is no text in this PDF. Scans only contain pictures of it")
+        raise ProcessingError("There is no text in this PDF. Scans only contain pictures of it. Use Text Recognition in "
+                              "PDF Tools first")
     return from_web(web.page(source.stem, body), source.stem, source.parent, target, options, folder,
                      _part(step, 0.7, 1))
 

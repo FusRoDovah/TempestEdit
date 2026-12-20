@@ -170,7 +170,7 @@ export const read = (root, page) => withFile(root, page, (file, info) => {
     const { found } = last;
     results.replaceChildren(...(!found ? [] : found.length ? [h('span', { class: 'caption' }, found.length >= 500 ? 'The first 500 places' : plural(found.length, 'place')),
       ...found.slice(0, 200).map((entry) => h('button', { type: 'button', class: `flex gap-gutter-sm p-gutter-xs rounded-lg text-left text-body-sm ${entry === current ? 'bg-dark-secondary-container' : 'bg-dark-surface-container-low'}`, onclick: () => show(entry) },
-        h('span', { class: 'caption shrink-0' }, `p. ${entry[0] + 1}`), h('span', { class: 'line-clamp-2 min-w-0' }, entry[1])))] : [note('Not found. Scanned pages contain only pictures of text.')]));
+        h('span', { class: 'caption shrink-0' }, `p. ${entry[0] + 1}`), h('span', { class: 'line-clamp-2 min-w-0' }, entry[1])))] : [note('Not found. Scanned pages can only be searched after Text Recognition.')]));
   }
 
   async function search(event) {

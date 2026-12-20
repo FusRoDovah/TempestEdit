@@ -19,6 +19,8 @@ video and audio work.
 - Add page numbers, headers, footers and watermarks, fill in forms, search, and change metadata
 - Split, extract and compress PDF files, with a preview of the compressed pages
 - Protect PDF files with AES-256, set permissions, and remove protection with the right password
+- Recognise the text of scans and photos (OCR), and save searchable PDF files or plain text
+- Compare two versions of a PDF side by side, and save the differences as a report
 - Export PDF pages as PNG, JPG, TIFF or text, and take out the images they contain
 - Cut, split, reorder and join videos and sound files, with a waveform and keys for every step
 - Convert and compress videos (H.264, H.265, AV1, VP9 and older formats), also to a wanted file
@@ -74,7 +76,7 @@ needed for the first time (376 MB, 0.8 GB on the disk) into its own folder, with
 be removed in the settings. Macros in documents are never run.
 
 Converting between different programs can move line and page breaks. The preview shows the result before you
-save it. Text in scanned PDF files is not recognised yet.
+save it. For scanned PDF files, use Text Recognition in PDF Tools first.
 
 ## Ebooks
 
@@ -171,6 +173,7 @@ TempestEdit is free software under the [GNU General Public License 3.0](LICENSE)
 Bundled fonts keep their own licenses: Space Grotesk and Space Mono (SIL Open Font License), Ubuntu
 (Ubuntu Font Licence), Material Symbols (Apache License 2.0). PDF files are
 handled by [pikepdf](https://github.com/pikepdf/pikepdf) with qpdf (MPL 2.0, Apache License 2.0) and
-[PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). FFmpeg is downloaded separately and is
+[PDFium](https://github.com/pypdfium2-team/pypdfium2) (BSD, Apache License 2.0). Text recognition uses Windows itself through
+[PyWinRT](https://github.com/pywinrt/pywinrt) (MIT). FFmpeg is downloaded separately and is
 licensed under the GPL 3.0. 7-Zip is licensed under the LGPL, with a restriction for its RAR code. LibreOffice is downloaded on demand from The Document Foundation (MPL 2.0),
 and Calibre from its own website (GPL 3.0).

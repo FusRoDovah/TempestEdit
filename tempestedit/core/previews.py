@@ -13,7 +13,7 @@ from typing import Any, Callable
 from PIL import Image
 
 from tempestedit import operations
-from tempestedit.core import documents, ebooks, media, packages, paths, pdf, web
+from tempestedit.core import documents, ebooks, media, packages, paths, pdf, pdf_compare, web
 from tempestedit.core.detect import IMAGE, FileInfo, detect
 from tempestedit.core.errors import Cancelled, ProcessingError
 from tempestedit.operations import animation
@@ -137,6 +137,28 @@ def pdf_edited(operation_id: str, file: Path, options: dict[str, Any], index: in
     data, boxes = operation.preview(detect(file), operation.clean(options), index)
     with pdf.Pages(data) as pages:
         return {"url": _data_url(pages.picture(0, side=_PAGE_VIEW), _PAGE_VIEW), "boxes": boxes}
+
+
+class Compared:
+    """The last comparison is kept, because the report and other pages follow."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._wanted: tuple[Any, ...] = ()
+        self._made: tuple[tuple[Any, ...], dict[str, Any]] | None = None
+
+    def view(self, first: Path, second: Path) -> dict[str, Any]:
+        key = tuple((str(path), path.stat().st_size, path.stat().st_mtime_ns) for path in (first, second))
+        self._wanted = key
+
+        def step(_: float) -> None:
+            if self._wanted != key:
+                raise Cancelled
+
+        with self._lock:
+            if not self._made or self._made[0] != key:
+                self._made = key, pdf_compare.compare(first, second, step).view()
+            return self._made[1]
 
 
 class Compressed:

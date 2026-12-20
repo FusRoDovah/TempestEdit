@@ -69,7 +69,7 @@ def targets(info: FileInfo) -> list[str]:
             found = {*_MOVING_FORMATS, "mp4", "webm", "mov"}
             own = {{"webp": "webp-moving", "avif": "avif-moving", "png": "apng"}.get(info.format, info.format)}
         else:
-            found = {*_PICTURE_FORMATS, "gif", "pdf"}
+            found = {*_PICTURE_FORMATS, "gif", "pdf", "txt"}
     elif info.kind == VIDEO:
         found = {*_VIDEOS, *_SOUNDS, "sound", "gif", "webp-moving", "apng", "avif-moving", "srt", "vtt", "ass"}
     elif info.kind == AUDIO:
@@ -120,6 +120,8 @@ def resolve(info: FileInfo, target: str, quality: str = "normal") -> tuple[str, 
     if info.kind == IMAGE:
         if target == "pdf":
             return "pdf.build", {"image_page": "image"}
+        if target == "txt":
+            return "pdf.ocr", {"format": "txt"}
         return "image.convert", {"format": target, "quality": _PICTURE_QUALITY[level]}
     if target in _VIDEOS:
         return "video.convert", {"format": target, "quality": _VIDEO_QUALITY[level], "codec": "copy" if quality == "copy" else ""}

@@ -40,8 +40,10 @@ export const SECTIONS = [
     ['Protect & Unlock PDF', 'Passwords and permissions, AES-256', 'lock', 'protect'],
     ['Export PDF', 'Pages as PNG, JPG, TIFF or text', 'image', 'convert'],
     ['Read & Search PDF', 'Zoom, find text, see fonts and attached files', 'search', 'read'],
+    ['Text Recognition (OCR)', 'Make scans and photos searchable, or take out their text', 'document_scanner', 'recognise'],
+    ['Compare PDFs', 'Two versions side by side with their differences', 'compare', 'compare'],
     ['PDF Metadata', 'See, change or remove author and title', 'info', 'read'],
-  ], planned: ['OCR for PDF'] },
+  ] },
   { id: 'video', title: 'Video Tools', icon: 'movie', tools: [
     ['Cut & Join Video', 'Trim, split, reorder and merge', 'content_cut'],
     ['Convert Video', 'MP4, MKV, WebM, MOV, AVI and more', 'transform'],
