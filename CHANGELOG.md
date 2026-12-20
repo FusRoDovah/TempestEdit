@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.9.0
+
+**New: File Conversion**
+
+- One page for all kinds of files: add a file and see every format it can become
+- A simple choice of quality, a preview for images, animations, documents and ebooks, and one click for all files that fit
+- Convert videos to another container without any loss, or take out their sound as it is
+
+**New: the menu of Windows Explorer**
+
+- Right-click files to convert, compress, extract or pack them, or to open them in the right tool. Works with up to 100
+  selected files and shows only what is possible for the kind of file
+- Simple work only opens a small window with the progress. Results are saved next to the original
+- It is off at first. Switch it on in the settings, where you can also choose the entries
+
+**Fixed**
+
+- The job list stopped working for animations with a fixed total length
+
+**Good to know**
+
+- In Windows 11 the entries are under “Show more options”, or press Shift while you right-click.
+- If you delete TempestEdit, switch the menu off first. If you move it, start it once from its new place.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.8.0
 
 **New: Archive Tools**

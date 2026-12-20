@@ -19,7 +19,7 @@ from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
-from tempestedit.system import calibre, fonts, office, sevenzip
+from tempestedit.system import calibre, explorer, fonts, office, sevenzip
 
 log = logging.getLogger(__name__)
 
@@ -98,6 +98,10 @@ class Bridge:
     def _attach(self, window: Any) -> None:
         self._window = window
         window.events.loaded += self._listen_for_drops
+        window.events.closed += self._detach
+
+    def _detach(self) -> None:
+        self._window = None
 
     def _listen_for_drops(self) -> None:
         # Only Python gets the full paths of dropped files.
@@ -111,6 +115,8 @@ class Bridge:
             self._push("files", **inspect(given))
 
     def _push(self, kind: str, **data: Any) -> None:
+        if not self._window:
+            return  # nobody to tell
         with self._events_lock:
             self._events.append({"kind": kind, **data})
 
@@ -421,7 +427,10 @@ class Bridge:
 
     @_reply
     def set_setting(self, key: str, value: Any) -> dict[str, Any]:
-        return asdict(self._settings.set(key, value))
+        current = self._settings.set(key, value)
+        if key.startswith("menu_") and key != "menu_output":
+            explorer.apply(current)
+        return asdict(current)
 
     @_reply
     def choose_output(self) -> dict[str, Any] | None:
@@ -456,3 +465,45 @@ class Bridge:
         # Explorer has its own quoting rules, so the command is one string. Windows
         # file names cannot contain quotes.
         subprocess.Popen(f'explorer /select,"{file}"')
+
+
+class ProgressBridge:
+    """The small window for work that was started in the menu of Explorer."""
+
+    def __init__(self, engine: JobEngine, open_main: Callable[[], None]) -> None:
+        self._engine = engine
+        self._open_main = open_main
+        self._window: Any = None
+        self._problems: list[str] = []
+
+    def _attach(self, window: Any) -> None:
+        self._window = window
+        window.events.closed += self._detach
+
+    def _detach(self) -> None:
+        self._window = None
+        self._problems = []
+
+    @_reply
+    def progress(self) -> dict[str, Any]:
+        jobs = self._engine.views()
+        installing = next((status for module in _ENGINES.values() if (status := module.installer.status())["running"]), None)
+        return {"jobs": jobs, "problems": self._problems, "installing": installing}
+
+    @_reply
+    def cancel(self) -> None:
+        for job in self._engine.views():
+            self._engine.cancel(job["id"])
+
+    @_reply
+    def show(self, job_id: str) -> None:
+        Bridge._show(self._engine.output_of(job_id))
+
+    @_reply
+    def open_app(self) -> None:
+        self._open_main()
+
+    @_reply
+    def close(self) -> None:
+        if self._window:
+            self._window.destroy()

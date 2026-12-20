@@ -1,6 +1,6 @@
 /** Design tokens taken from the Stitch export. */
 module.exports = {
-  content: ['../../tempestedit/ui/index.html', '../../tempestedit/ui/js/**/*.js'],
+  content: ['../../tempestedit/ui/*.html', '../../tempestedit/ui/js/**/*.js'],
   theme: {
     extend: {
       colors: {

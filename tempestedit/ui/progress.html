@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <title>TempestEdit · Progress</title>
+  <link rel="icon" href="icon.ico">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased">
+  <main class="h-screen p-gutter-lg flex flex-col gap-gutter-md">
+    <h1 id="title" class="font-title text-title-md truncate">Starting…</h1>
+    <div class="h-1.5 rounded-full bg-dark-surface-container-high overflow-hidden shrink-0"><div id="bar" class="h-full bg-status-downloading" style="width:0%"></div></div>
+    <div id="text" role="status" class="flex-1 min-h-0 overflow-y-auto text-body-sm text-dark-on-surface-variant break-words"></div>
+    <div id="actions" class="flex justify-end gap-gutter-sm"></div>
+  </main>
+  <script type="module" src="js/progress.js"></script>
+</body>
+</html>

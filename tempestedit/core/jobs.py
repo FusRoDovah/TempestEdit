@@ -86,12 +86,16 @@ class JobEngine:
         paths.clear_folder(temp)  # left over from a crash
         settings.subscribe(lambda _: self._staff())
 
-    def submit(self, operation_id: str, sources: list[Path], options: dict[str, Any]) -> Job:
+    def submit(self, operation_id: str, sources: list[Path], options: dict[str, Any],
+               beside: bool | None = None) -> Job:
+        """`beside` saves next to the originals, or not, whatever the settings say."""
         options = operations.find(operation_id).clean(options)
         if not sources:
             raise ProcessingError("No files selected")
         settings = self._settings.get()
-        folder = paths.expand(settings.output_dir) if settings.output_mode == "folder" else None
+        if beside is None:
+            beside = settings.output_mode == "beside"
+        folder = None if beside else paths.expand(settings.output_dir)
         job = Job(operation_id, options, [Item(source) for source in dict.fromkeys(sources)], folder)
         with self._lock:
             self._jobs.insert(0, job)

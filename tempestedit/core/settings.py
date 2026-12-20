@@ -11,6 +11,7 @@ from tempestedit.core import paths
 
 CHOICES: dict[str, tuple[str, ...]] = {
     "output_mode": ("folder", "beside"),
+    "menu_output": ("beside", "folder"),
     "image_format": ("webp", "png", "jpg", "avif"),
 }
 RANGES = {"parallel": (1, 8), "image_quality": (10, 100), "history_limit": (100, 50_000)}
@@ -25,6 +26,13 @@ class Settings:
     image_quality: int = 85
     keep_metadata: bool = True
     history_limit: int = 5000
+    # The menu of Windows Explorer
+    menu_on: bool = False
+    menu_output: str = "beside"
+    menu_convert: bool = True
+    menu_compress: bool = True
+    menu_tools: bool = True
+    menu_archive: bool = True
 
 
 def validate(key: str, value: Any) -> Any:

@@ -1,4 +1,4 @@
 """TempestEdit: local file editing, conversion and processing."""
 
 APP_NAME = "TempestEdit"
-__version__ = "0.8.0"
+__version__ = "0.9.0"

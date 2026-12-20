@@ -34,6 +34,16 @@ export function show(root) {
     measure();
   };
 
+  const menu = h('div', { class: 'flex flex-col gap-gutter-sm' });
+  const drawMenu = () => {
+    const entry = (key, text) => checkbox(text, state.settings[key], async (value) => { await setting(key, value); drawMenu(); });
+    menu.replaceChildren(entry('menu_on', 'Show TempestEdit in the menu'), ...(state.settings.menu_on ? [
+      entry('menu_convert', 'Convert to…'), entry('menu_compress', 'Compress'), entry('menu_tools', 'Tools for this kind of file'),
+      entry('menu_archive', 'Extract and pack archives'),
+      labelled('SAVE RESULTS', select([['beside', 'Next to the original'], ['folder', 'In the output folder']], state.settings.menu_output, (value) => setting('menu_output', value)))] : []));
+  };
+  drawMenu();
+
   root.append(heading('Settings', 'Changes are saved immediately'),
     h('div', { class: 'grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start' },
       card('Output',
@@ -48,6 +58,8 @@ export function show(root) {
         number('QUALITY IN %', 'image_quality'),
         checkbox('Keep metadata', state.settings.keep_metadata, (value) => setting('keep_metadata', value)),
         hint('Used the next time TempestEdit starts.')),
+      card('Windows Explorer Menu', menu,
+        hint('Adds TempestEdit to the menu of the right mouse button. In Windows 11 it is under “Show more options” (or press Shift while you right-click). Up to 100 files can be selected.')),
       card('Performance', number('FILES AT THE SAME TIME', 'parallel'),
         hint('More is faster, but needs more memory with large files.')),
       card('Storage', number('HISTORY ENTRIES TO KEEP', 'history_limit'),

@@ -48,13 +48,13 @@ def main() -> None:
     dist = ROOT / "dist"
     start = ROOT / "build" / "start.py"
     start.parent.mkdir(exist_ok=True)
-    start.write_text("from tempestedit.app import main\n\nmain()\n", encoding="utf-8")
+    start.write_text("from tempestedit.start import main\n\nmain()\n", encoding="utf-8")
     ui = ROOT / "tempestedit" / "ui"
     PyInstaller.__main__.run([
         str(start), "--name", "TempestEdit", "--windowed", "--noconfirm", "--clean",
         "--paths", str(ROOT), "--icon", str(ui / "icon.ico"), "--add-data", f"{ui};tempestedit/ui",
         "--add-data", f"{ROOT / 'tempestedit' / 'system' / 'office_worker.py'};tempestedit/system",
-        "--collect-all", "pypdfium2_raw", "--collect-all", "pypdfium2", "--exclude-module", "tkinter",
+        "--hidden-import", "tempestedit.app", "--collect-all", "pypdfium2_raw", "--collect-all", "pypdfium2", "--exclude-module", "tkinter",
         "--distpath", str(dist), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build")])
     folder = dist / "TempestEdit"
     shutil.copytree(ROOT / "bin", folder / "bin")

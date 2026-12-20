@@ -4,7 +4,7 @@ Windows app to edit, convert and compress files. Everything runs on your own com
 uploaded.
 
 **Status:** early development. Images, animations, PDF files, documents, ebooks, archives,
-video and audio work. What is still planned is marked as *soon* in the app.
+video and audio work.
 
 ## What works
 
@@ -31,6 +31,8 @@ video and audio work. What is still planned is marked as *soon* in the app.
 - Convert ebooks between EPUB, Kindle, FB2, PDF and other formats, change their metadata and cover, and check EPUB
   files, see [Ebooks](#ebooks)
 - Pack, open, unpack and convert archives, see [Archives](#archives)
+- Convert any file on one page that shows what it can become
+- Convert, compress, extract and pack from the [menu of Windows Explorer](#explorer-menu)
 - Preview with the exact size and quality of the result before saving
 - Many files at once, with progress, cancel and retry
 - Searchable history; every entry can be repeated
@@ -96,6 +98,15 @@ Books with copy protection (DRM) are recognised and left alone.
 The work is done by [7-Zip](https://www.7-zip.org/), which is included. Archives cannot write outside of their own
 folder, links become copies of the file they point to, and the free space is checked before unpacking.
 
+## Explorer menu
+
+Switch it on in the settings under *Windows Explorer Menu*. Then the right mouse button offers what fits to the kind of
+file: *Convert to*, *Compress*, *Extract*, *Pack as ZIP* and the tools of TempestEdit, for up to 100 files at once. In
+Windows 11 it is under *Show more options*.
+
+The entries are only made for your user account, without administrator rights, and disappear when you switch them off.
+Do that before you delete TempestEdit.
+
 ## Start
 
 **Without Python:** download the ZIP file from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest),
@@ -119,6 +130,8 @@ Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
 | `tempestedit/system` | Windows, 7-Zip, LibreOffice, Calibre, Edge, fonts |
 | `tempestedit/operations` | One module per operation, all with the same interface |
 | `tempestedit/ui` | The interface, plain HTML and JavaScript modules |
+| `tempestedit/conversions.py` | Which file can become what, over all operations |
+| `tempestedit/handoff.py`, `menu.py` | The way from the Explorer menu to the jobs |
 | `tempestedit/bridge.py` | The functions the interface can call |
 | `tools/ui` | Builds `app.css` with Tailwind, needed only after changing classes |
 
@@ -135,7 +148,7 @@ node --test "tests/*.mjs"
 cd tools\ui && npm install && npm run build
 ```
 
-`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.8.0` tests,
+`tools\build.py` (needs `pip install pyinstaller`) creates the release ZIP. Pushing a tag like `v0.9.0` tests,
 builds and publishes it on GitHub, with the notes from `CHANGELOG.md`.
 
 ## Keys in the timelines and for PDF pages

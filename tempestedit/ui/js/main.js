@@ -89,7 +89,8 @@ async function poll() {
       if (event.kind === 'files') {
         addFiles(event);
         // Files dropped on a page that has no use for them are sorted on the start page.
-        if (!['home', 'image', 'gif', 'pdf', 'video', 'audio', 'document', 'ebook', 'archive', 'convert'].includes(current)) open('home');
+        if (event.page && PAGES[event.page]) open(event.page);
+        else if (!['home', 'image', 'gif', 'pdf', 'video', 'audio', 'document', 'ebook', 'archive', 'convert'].includes(current)) open('home');
       } else toast(event.text, event.kind === 'error');
     }
   } finally {
