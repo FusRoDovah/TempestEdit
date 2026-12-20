@@ -98,7 +98,7 @@ def _shrink(image: Any, width: float | None, options: dict[str, Any]) -> None:
         image.BitsPerComponent = 8
 
 
-def _strip_metadata(pdf: Pdf) -> None:
+def strip_metadata(pdf: Pdf) -> None:
     if "/Info" in pdf.trailer:
         del pdf.trailer["/Info"]
     for entry in pdf.objects:
@@ -135,7 +135,7 @@ class PdfCompress(Operation):
                 self._images(pdf, options, context)
             context.step(0.8)
             if not options["metadata"]:
-                _strip_metadata(pdf)
+                strip_metadata(pdf)
             for page in pdf.pages:
                 if "/Thumb" in page.obj:
                     del page.obj["/Thumb"]

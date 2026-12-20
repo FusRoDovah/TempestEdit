@@ -15,6 +15,8 @@ video and audio work.
   animations; remove or replace a background of one colour
 - Create and edit animations frame by frame, see [GIF & Animation](#gif--animation)
 - Merge, reorder, turn, duplicate and delete PDF pages, also from several files and with images
+- Edit PDF files: texts, pictures, shapes, drawings, signatures, marks and comments; change or delete lines of existing text
+- Add page numbers, headers, footers and watermarks, fill in forms, search, and change metadata
 - Split, extract and compress PDF files, with a preview of the compressed pages
 - Protect PDF files with AES-256, set permissions, and remove protection with the right password
 - Export PDF pages as PNG, JPG, TIFF or text, and take out the images they contain

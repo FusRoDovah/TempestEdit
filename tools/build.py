@@ -54,7 +54,7 @@ def main() -> None:
         str(start), "--name", "TempestEdit", "--windowed", "--noconfirm", "--clean",
         "--paths", str(ROOT), "--icon", str(ui / "icon.ico"), "--add-data", f"{ui};tempestedit/ui",
         "--add-data", f"{ROOT / 'tempestedit' / 'system' / 'office_worker.py'};tempestedit/system",
-        "--hidden-import", "tempestedit.app", "--collect-all", "pypdfium2_raw", "--collect-all", "pypdfium2", "--exclude-module", "tkinter",
+        "--hidden-import", "tempestedit.app", "--collect-all", "pypdfium2_raw", "--collect-all", "pypdfium2", "--collect-submodules", "fontTools.ttLib.tables", "--exclude-module", "tkinter",
         "--distpath", str(dist), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build")])
     folder = dist / "TempestEdit"
     shutil.copytree(ROOT / "bin", folder / "bin")

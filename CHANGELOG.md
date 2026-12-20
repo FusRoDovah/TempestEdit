@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.10.0
+
+**New: edit PDF files**
+
+- Write texts, put pictures on a page, draw, add rectangles, ellipses, lines and arrows, and move everything with the mouse
+- Change or delete a line of the text that is already there. The old text is really removed, and the rest of the page is
+  checked to look exactly as before
+- Highlight, underline and strike through text, and leave comments that other PDF programs can read
+- Sign with the mouse, a pen or a photo of your signature, whose paper becomes transparent
+- Undo and redo every step. If you like, additions stay comments that can be changed later
+
+**New: for whole PDF documents**
+
+- Page numbers, headers and footers with title, file name and date, also as roman numbers or only for some pages
+- Watermarks with text or a picture, once or repeated over the page, on top or behind the content
+- Fill in forms directly on the page, with all letters your fonts have, and make the result unchangeable if you want
+- Read, zoom and search, see page sizes, fonts, protection and attached files, and change or remove metadata
+- Save the files that are attached to a PDF
+
+**Good to know**
+
+- Changed lines get the most similar font of your computer, and the lines around them do not move. If a page cannot be
+  changed cleanly, TempestEdit says so instead of damaging it.
+- A box over a text only covers it. The text below stays in the file.
+- A drawn signature is a picture, not a digital signature with a certificate.
+- Arabic, Hebrew and Indian scripts cannot be written into a PDF yet.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.9.0
 
 **New: File Conversion**

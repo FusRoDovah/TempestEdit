@@ -1,17 +1,18 @@
 // Split, Compress, Protect and Export: one document at a time, or all with the same options.
 
 import { call, request, toast } from '../api.js';
-import { change, checkbox, h, icon, iconButton, labelled, plural, select, size } from '../dom.js';
-import { number, slider, tabs } from '../edits.js';
-import { removeFiles } from '../state.js';
-import { about, passwordCard, passwordField, pdfs } from './pdf_files.js';
+import { button, change, checkbox, h, iconButton, labelled, plural, select, size } from '../dom.js';
+import { chooser, colorField, group, number, slider, tabs, unfold } from '../edits.js';
+import { fontField } from '../effects.js';
+import { about, currentFile, fileList, passwordCard, passwordField, pdfs } from './pdf_files.js';
 
 // Kept while the program runs, so switching pages loses nothing.
-let selected = null;
 const options = {
   'pdf.split': { mode: 'extract', ranges: '', every: 1, bookmarks: true },
   'pdf.compress': { images: true, dpi: 150, quality: 75, metadata: true },
   'pdf.protect': { mode: 'protect', password: '', owner: '', print: true, copy: true, edit: true },
+  'pdf.stamp': { top_left: '', top_center: '', top_right: '', bottom_left: '', bottom_center: '{page}', bottom_right: '', ranges: '', font: '', size: 10, color: '#000000', margin: 10, start: 1, numbers: '1',
+    mark: 'none', mark_text: 'CONFIDENTIAL', mark_font: '', mark_image: '', mark_color: '#808080', mark_size: 70, mark_angle: -45, mark_opacity: 25, mark_tile: false, mark_below: false },
   'pdf.export': { format: 'png', ranges: '', dpi: 150, quality: 85 },
 };
 
@@ -26,8 +27,7 @@ function tool(root, { changed }, { operation, panel, verb, result }) {
   const values = options[operation];
   const files = pdfs();
   const usable = files.filter((entry) => about(entry).access === 'open');
-  if (!files.some((entry) => entry.path === selected)) selected = (usable[0] ?? files[0]).path;
-  const file = files.find((entry) => entry.path === selected);
+  const file = currentFile();
   const info = about(file);
   let alive = true;
   let page = 0;
@@ -52,7 +52,7 @@ function tool(root, { changed }, { operation, panel, verb, result }) {
       again = false;
       const wanted = { ...values };
       try {
-        const shown = side === 'result' ? await call(result, file.path, wanted, page) : { url: await call('pdf_page', file.path, page) };
+        const shown = side === 'result' ? await result(file.path, wanted, page) : { url: await call('pdf_page', file.path, page) };
         if (!alive) return;
         if (again) continue;
         picture.src = shown.url;
@@ -86,7 +86,7 @@ function tool(root, { changed }, { operation, panel, verb, result }) {
     values[key] = value;
     if (redraw) drawPanel();
     if (!compare) return;
-    saved.textContent = 'Compressing…';
+    if (operation === 'pdf.compress') saved.textContent = 'Compressing…';
     clearTimeout(timer);
     timer = setTimeout(preview, 400);
   }
@@ -104,16 +104,6 @@ function tool(root, { changed }, { operation, panel, verb, result }) {
     ].filter(Boolean));
   }
 
-  const row = (entry) => {
-    const { access, pages, problem: broken } = about(entry);
-    return h('div', { class: `flex items-center gap-gutter-sm px-gutter-sm rounded-lg border ${entry.path === selected ? 'border-status-downloading/50 bg-dark-secondary-container/60' : 'border-transparent bg-dark-surface-container-low'}` },
-      h('button', { type: 'button', class: 'flex-1 min-w-0 flex items-center gap-gutter-sm py-gutter-sm text-left', title: entry.path, onclick: () => { selected = entry.path; changed(); } },
-        icon({ open: 'picture_as_pdf', broken: 'error' }[access] ?? 'lock', 'text-headline-md text-dark-outline'),
-        h('span', { class: 'flex-1 truncate text-body-sm' }, entry.name),
-        h('span', { class: 'caption tabular-nums' }, broken ? 'damaged' : `${pages.length ? `${plural(pages.length, 'page')} · ` : ''}${size(entry.size)}`)),
-      iconButton('close', `Remove ${entry.name}`, () => removeFiles([entry.path])));
-  };
-
   root.append(...[
     info.problem && h('p', { class: 'card p-gutter-md text-body-md text-status-error' }, `${file.name}: ${info.problem}`),
     ['password', 'restricted'].includes(info.access) && passwordCard(file, changed),
@@ -123,8 +113,8 @@ function tool(root, { changed }, { operation, panel, verb, result }) {
           h('div', { class: 'flex items-center justify-between gap-gutter-md' }, sides,
             h('div', { class: 'flex items-center gap-gutter-sm ml-auto' }, iconButton('chevron_left', 'Previous page', turn(-1)), position, iconButton('chevron_right', 'Next page', turn(1)))),
           h('div', { class: 'h-[520px] rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden p-gutter-sm' }, picture, problem),
-          result && saved),
-        h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-xs max-h-64 overflow-y-auto' }, files.map(row))),
+          operation === 'pdf.compress' && saved),
+        fileList(changed)),
       panelCard),
   ].filter(Boolean));
   drawPanel();
@@ -151,7 +141,7 @@ export const split = (root, page) => tool(root, page, {
 const PRESETS = [[72, 'Screen', '72 DPI'], [150, 'Ebook', '150 DPI'], [300, 'Print', '300 DPI'], [0, 'Keep', 'resolution']];
 export const compress = (root, page) => tool(root, page, {
   operation: 'pdf.compress',
-  result: 'pdf_compressed',
+  result: (path, values, number) => call('pdf_compressed', path, values, number),
   verb: () => 'Compress PDF',
   panel: (values, set, info) => [
     checkbox('Make images smaller', values.images, (value) => set('images', value, true)),
@@ -190,11 +180,47 @@ export const convert = (root, page) => tool(root, page, {
   operation: 'pdf.export',
   verb: () => 'Export',
   panel: (values, set) => [
-    labelled('SAVE AS', select([['png', 'PNG images'], ['jpg', 'JPG images'], ['tiff', 'One TIFF with all pages'], ['txt', 'Text'], ['images', 'The images inside the PDF']], values.format, (value) => set('format', value, true))),
-    ranges('PAGES', values, set, 'All'),
+    labelled('SAVE AS', select([['png', 'PNG images'], ['jpg', 'JPG images'], ['tiff', 'One TIFF with all pages'], ['txt', 'Text'], ['images', 'The images inside the PDF'], ['files', 'Attached files']], values.format, (value) => set('format', value, true))),
+    values.format !== 'files' && ranges('PAGES', values, set, 'All'),
     ['png', 'jpg', 'tiff'].includes(values.format) && labelled('RESOLUTION', select([[72, '72 DPI (screen)'], [150, '150 DPI'], [300, '300 DPI (print)'], [600, '600 DPI']], values.dpi, (value) => set('dpi', Number(value)))),
     values.format === 'jpg' && slider('QUALITY', values, 'quality', [10, 100], set),
     values.format === 'txt' && note('Takes out the text of the document. Scanned pages contain only pictures of text.'),
-    ['png', 'jpg', 'images'].includes(values.format) && note('Several images are saved in a folder of their own.'),
+    ['png', 'jpg', 'images', 'files'].includes(values.format) && note('Several files are saved in a folder of their own.'),
   ].filter(Boolean),
+});
+
+unfold('Numbers & Texts');
+unfold('Watermark');
+const ROWS = [['top', 'Header'], ['bottom', 'Footer']];
+export const stamp = (root, page) => tool(root, page, {
+  operation: 'pdf.stamp',
+  result: (path, values, number) => call('pdf_edited', 'pdf.stamp', path, values, number),
+  verb: () => 'Save',
+  panel: (values, set) => {
+    const texts = ROWS.flatMap(([row]) => ['left', 'center', 'right'].map((side) => `${row}_${side}`));
+    const line = ([row, name]) => h('div', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, name.toUpperCase()),
+      h('div', { class: 'grid grid-cols-3 gap-gutter-xs' }, [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']].map(([side, hint]) =>
+        h('input', { type: 'text', class: 'field', maxlength: 500, placeholder: hint, 'aria-label': `${name} ${hint}`, value: values[`${row}_${side}`], oninput: (event) => set(`${row}_${side}`, event.target.value) }))));
+    const marked = values.mark !== 'none';
+    return [
+      group('Numbers & Texts', texts.some((key) => values[key]), ...ROWS.map(line),
+        note('These are replaced: {page} {pages} {title} {file} {date}'),
+        h('div', { class: 'flex flex-wrap gap-gutter-xs' }, [['Only Number', '{page}'], ['1 / 9', '{page} / {pages}'], ['Page 1 of 9', 'Page {page} of {pages}'], ['None', '']].map(([name, text]) => button(name, () => set('bottom_center', text, true)))),
+        h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('FIRST NUMBER', values, 'start', (key, value) => set(key, value === '' ? 1 : value)),
+          labelled('NUMBERS AS', select([['1', '1, 2, 3'], ['i', 'i, ii, iii'], ['I', 'I, II, III']], values.numbers, (value) => set('numbers', value))),
+          number('SIZE (PT)', values, 'size', (key, value) => { if (value >= 2) set(key, value); }), number('DISTANCE TO EDGE (MM)', values, 'margin', set)),
+        fontField(values, 'font', set), colorField('Colour', values, 'color', set)),
+      group('Watermark', marked,
+        tabs([['none', 'None'], ['text', 'Text'], ['image', 'Picture']], values.mark, (value) => set('mark', value, true)),
+        values.mark === 'text' && labelled('TEXT', h('textarea', { class: 'field', rows: 2, maxlength: 500, value: values.mark_text, oninput: (event) => set('mark_text', event.target.value) })),
+        values.mark === 'text' && fontField(values, 'mark_font', set),
+        values.mark === 'text' && colorField('Colour', values, 'mark_color', set),
+        values.mark === 'image' && chooser('image', values, 'mark_image', set),
+        ...(marked ? [slider('WIDTH', values, 'mark_size', [5, 100], set), slider('ANGLE', values, 'mark_angle', [-180, 180], set, '°'), slider('OPACITY', values, 'mark_opacity', [1, 100], set),
+          checkbox('Repeat over the whole page', values.mark_tile, (value) => set('mark_tile', value)),
+          checkbox('Behind the content', values.mark_below, (value) => set('mark_below', value)),
+          values.mark_below && note('Scans and pages with a background cover everything behind them.')] : [])),
+      ranges('PAGES', values, set, 'All, or for example 2-'),
+    ];
+  },
 });

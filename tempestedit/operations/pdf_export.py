@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -32,13 +33,13 @@ class PdfExport(Operation):
         ranges = str(options.get("ranges") or "").strip()
         if ranges:
             pdfs.parse_ranges(ranges)
-        return {"format": edits.choice(options, "format", (*PICTURES, "txt", "images"), "png"),
+        return {"format": edits.choice(options, "format", (*PICTURES, "txt", "images", "files"), "png"),
                 "ranges": ranges, "dpi": edits.number(options, "dpi", 36, 600, 150),
                 "quality": edits.number(options, "quality", 10, 100, 85)}
 
     def summary(self, options: dict[str, Any]) -> str:
         fmt = options["format"]
-        parts = [{"images": "contained images", "txt": "text"}.get(fmt, fmt.upper())]
+        parts = [{"images": "contained images", "txt": "text", "files": "attached files"}.get(fmt, fmt.upper())]
         if fmt in PICTURES:
             parts.append(f"{options['dpi']} DPI")
         if options["ranges"]:
@@ -52,6 +53,8 @@ class PdfExport(Operation):
             if options["ranges"]:
                 pages = list(dict.fromkeys(
                     page for part in pdfs.parse_ranges(options["ranges"], count) for page in part))
+            if options["format"] == "files":
+                return _attached(pdf, folder, context)
             if options["format"] == "images":
                 return _contained(pdf, pages, info.path.stem, folder, context)
         with pdfs.Pages(info.path) as source:
@@ -104,6 +107,27 @@ def _pictures(source: pdfs.Pages, pages: list[int], stem: str, options: dict[str
     with Image.open(files[0]) as first:
         first.copy().save(target, save_all=True, append_images=rest(), **extra)
     return target
+
+
+def _attached(pdf: pikepdf.Pdf, folder: Path, context: Context) -> Path:
+    """The files that are attached to the document."""
+    output = folder / "result"
+    output.mkdir()
+    files: list[Path] = []
+    for name, entry in pdf.attachments.items():
+        context.step(0)
+        # The name comes from the document, so it must not lead to another folder.
+        plain = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", (entry.filename or name).replace("\\", "/").split("/")[-1])
+        plain = plain.strip(" .")[:150] or "file"
+        target, number = output / plain, 1
+        while target.exists():
+            number += 1
+            target = output / f"{Path(plain).stem} ({number}){Path(plain).suffix}"
+        target.write_bytes(entry.get_file().read_bytes())
+        files.append(target)
+    if not files:
+        raise ProcessingError("No files are attached to this PDF")
+    return output
 
 
 def _contained(pdf: pikepdf.Pdf, pages: list[int], stem: str, folder: Path,

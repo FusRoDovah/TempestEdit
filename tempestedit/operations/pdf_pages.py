@@ -20,11 +20,11 @@ _MAX_PARTS = 2000
 _ORIENTATION = 0x0112
 
 
-def _is_image(info: FileInfo) -> bool:
+def is_image(info: FileInfo) -> bool:
     return info.kind == IMAGE and info.format in READABLE and not info.animated
 
 
-def _untouched_jpeg(info: FileInfo) -> bytes | None:
+def untouched_jpeg(info: FileInfo) -> bytes | None:
     """JPEG data that can be used as it is, because nothing has to be turned or converted."""
     if info.format != "jpg":
         return None
@@ -49,7 +49,7 @@ class PdfBuild(Operation):
     title = "Build PDF"
 
     def accepts(self, info: FileInfo) -> bool:
-        return info.kind == PDF or _is_image(info)
+        return info.kind == PDF or is_image(info)
 
     def clean(self, options: dict[str, Any]) -> dict[str, Any]:
         sources = [str(entry) for entry in options.get("sources") or []]
@@ -117,7 +117,7 @@ class PdfBuild(Operation):
                         result.add(document(number), sources[number].path.stem, second, third)
                     else:
                         result.image(to_rgb(open_image(sources[number])),
-                                     _untouched_jpeg(sources[number]),
+                                     untouched_jpeg(sources[number]),
                                      options["image_page"], third)
                 context.step(0.9)
                 result.finish(target, options["bookmarks"])

@@ -6,11 +6,13 @@ import { tabs } from '../edits.js';
 import { browseFiles, listen, removeFiles, state } from '../state.js';
 import { about, known, pdfs } from './pdf_files.js';
 import { book, organize } from './pdf_organize.js';
-import { compress, convert, protect, split } from './pdf_tools.js';
+import { edit } from './pdf_edit.js';
+import { forms, read } from './pdf_form.js';
+import { compress, convert, protect, split, stamp } from './pdf_tools.js';
 
-const VIEWS = { organize, split, compress, protect, convert };
-const TABS = [['organize', 'Merge & Organize'], ['split', 'Split'], ['compress', 'Compress'],
-  ['protect', 'Protect & Unlock'], ['convert', 'Export']];
+const VIEWS = { organize, edit, stamp, forms, split, compress, protect, convert, read };
+const TABS = [['organize', 'Merge & Organize'], ['edit', 'Edit'], ['stamp', 'Numbers & Watermark'], ['forms', 'Forms'],
+  ['split', 'Split'], ['compress', 'Compress'], ['protect', 'Protect & Unlock'], ['convert', 'Export'], ['read', 'Read & Info']];
 
 // Kept while the program runs, so switching pages loses nothing.
 let tab = 'organize';
@@ -45,7 +47,7 @@ export function show(root, section, open, wanted) {
     const pages = files.reduce((sum, file) => sum + (about(file)?.pages.length ?? 0), 0);
     top.replaceChildren(
       heading('PDF Tools', files.length ? `${plural(files.length, 'document')} · ${plural(pages, 'page')} · ${size(files.reduce((sum, file) => sum + file.size, 0))}`
-        : 'Merge, split, compress, protect and export',
+        : 'Merge, edit, fill in, split, compress, protect and export',
       files.length > 0 && button('Clear', () => removeFiles(files.map((file) => file.path))),
       button('Add Files', browseFiles, !files.length)),
       tabs(TABS, tab, (chosen) => { tab = chosen; draw(); }));

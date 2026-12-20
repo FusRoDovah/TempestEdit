@@ -9,6 +9,7 @@ import io
 import os
 import re
 import threading
+import warnings
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,13 +66,17 @@ def _open(path: Path, password: str) -> Pdf:
         raise ProcessingError(_DAMAGED) from exc
 
 
-def open_pdf(path: Path) -> Pdf:
-    """Open a file to create something new from it. The author's restrictions are respected."""
+def open_pdf(path: Path, forms: bool = False, look: bool = False) -> Pdf:
+    """Open a file to create something new from it. The author's restrictions are respected.
+
+    `forms` is for filling in fields, which can be allowed separately. `look` is for only reading facts.
+    """
     try:
         pdf = _open(path, _passwords.get(_key(path), ""))
     except pikepdf.PasswordError:
         raise ProcessingError(_PASSWORD_NEEDED) from None
-    problem = _OWNER_NEEDED if _is_restricted(pdf) else "" if len(pdf.pages) \
+    allowed = look or forms and pdf.allow.modify_form
+    problem = _OWNER_NEEDED if _is_restricted(pdf) and not allowed else "" if len(pdf.pages) \
         else "This PDF has no pages"
     if problem:
         pdf.close()
@@ -113,14 +118,14 @@ def info(path: Path) -> dict[str, Any]:
     except pikepdf.PasswordError:
         return result
     with pdf:
-        result.update(access=RESTRICTED if _is_restricted(pdf) else OPEN, title=_title(pdf),
+        result.update(access=RESTRICTED if _is_restricted(pdf) else OPEN, title=title(pdf),
                       encrypted=pdf.is_encrypted, signed=_is_signed(pdf))
     with Pages(path) as pages:
         result["pages"] = [pages.size(index) for index in range(len(pages))]
     return result
 
 
-def _title(pdf: Pdf) -> str:
+def title(pdf: Pdf) -> str:
     try:
         return str(pdf.trailer.Info.Title)[:200]
     except (AttributeError, KeyError, ValueError):
@@ -140,11 +145,11 @@ def _is_signed(pdf: Pdf) -> bool:
 class Pages:
     """Pictures and text of the pages of one file."""
 
-    def __init__(self, path: Path, password: str | None = None) -> None:
+    def __init__(self, path: Path | bytes, password: str | None = None) -> None:
+        known = None if isinstance(path, bytes) else password_of(path)
         with _pdfium_lock:
             try:
-                self._doc = pdfium.PdfDocument(
-                    path, password=password or password_of(path) or None)
+                self._doc = pdfium.PdfDocument(path, password=password or known or None)
                 self._doc.init_forms()  # otherwise filled in forms look empty
             except pdfium.PdfiumError as exc:
                 raise ProcessingError(_PASSWORD_NEEDED if "assword" in str(exc) else _DAMAGED) \
@@ -410,7 +415,7 @@ class Assembly:
         self.blank(*page)
         added = self.pdf.pages[-1]
         added.obj.Resources = Dictionary(XObject=Dictionary(
-            Im0=_image_stream(self.pdf, image, jpeg)))
+            Im0=image_stream(self.pdf, image, jpeg)))
         added.obj.Contents = self.pdf.make_stream(
             f"q {width:.4f} 0 0 {height:.4f} {left:.4f} {bottom:.4f} cm /Im0 Do Q".encode())
         if turn % 360:
@@ -447,7 +452,7 @@ class Assembly:
                 outline.root.append(top)
 
 
-def _image_stream(pdf: Pdf, image: Image.Image, jpeg: bytes | None) -> pikepdf.Stream:
+def image_stream(pdf: Pdf, image: Image.Image, jpeg: bytes | None) -> pikepdf.Stream:
     """An image as a PDF object. Without JPEG data it is stored without loss."""
     plain = image if image.mode in ("L", "RGB") else image.convert("RGB")
     common = {"Type": Name.XObject, "Subtype": Name.Image, "Width": image.width,
@@ -463,6 +468,21 @@ def _image_stream(pdf: Pdf, image: Image.Image, jpeg: bytes | None) -> pikepdf.S
         stream.SMask = pdf.make_stream(image.getchannel("A").tobytes(), **common,
                                        ColorSpace=Name.DeviceGray)
     return stream
+
+
+def page_of(pdf: Pdf, index: int) -> pikepdf.Page:
+    if not 0 <= index < len(pdf.pages):
+        raise ProcessingError(f"There is no page {index + 1}")
+    return pdf.pages[index]
+
+
+def alone(page: pikepdf.Page) -> bytes:
+    """A file with only this page."""
+    buffer = io.BytesIO()
+    with Pdf.new() as single, warnings.catch_warnings(action="ignore", category=pikepdf.PageCopyWarning):
+        single.pages.append(page)
+        single.save(buffer, compress_streams=False)
+    return buffer.getvalue()
 
 
 def save(pdf: Pdf, target: Path, **more: Any) -> None:

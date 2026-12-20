@@ -12,12 +12,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tempestedit import __version__, conversions, operations
-from tempestedit.core import archives, documents, ebooks, gif_facts, media, paths, pdf, previews
+from tempestedit.core import archives, documents, ebooks, gif_facts, media, paths, pdf, pdf_form, pdf_text, previews
 from tempestedit.core.detect import detect
 from tempestedit.core.errors import Cancelled, ProcessingError, describe
 from tempestedit.core.history import History
 from tempestedit.core.jobs import DONE, CANCELLED, Job, JobEngine
 from tempestedit.core.player import Player
+from tempestedit.operations import pdf_info
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
 from tempestedit.system import calibre, explorer, fonts, office, sevenzip
 
@@ -239,6 +240,28 @@ class Bridge:
     @_reply
     def pdf_compressed(self, path: str, options: dict[str, Any], index: int) -> dict[str, Any]:
         return self._compressed.page(Path(path), options, index)
+
+    @_reply
+    def pdf_edited(self, operation: str, path: str, options: dict[str, Any], index: int) -> dict[str, Any]:
+        return previews.pdf_edited(operation, Path(path), options, index)
+
+    @_reply
+    def pdf_text(self, path: str, index: int) -> dict[str, Any]:
+        with pdf.open_pdf(Path(path)):  # respects what the author allows
+            return pdf_text.read(Path(path), index)
+
+    @_reply
+    def pdf_search(self, path: str, text: str) -> list[list[Any]]:
+        return pdf_text.search(Path(path), text)
+
+    @_reply
+    def pdf_form(self, path: str) -> list[dict[str, Any]]:
+        with pdf.open_pdf(Path(path), look=True) as opened:
+            return pdf_form.describe(opened)
+
+    @_reply
+    def pdf_facts(self, path: str) -> dict[str, Any]:
+        return pdf_info.facts(Path(path))
 
     # Documents ----------------------------------------------------------
 

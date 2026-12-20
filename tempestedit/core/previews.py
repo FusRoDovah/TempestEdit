@@ -22,6 +22,7 @@ from tempestedit.system.downloads import Missing
 
 _SIDE = 1100
 _FRAME_SIDE = 480
+_PAGE_VIEW = 1800
 _PAGE_SIDE = 360
 _MAX_SHOWN = 30_000_000
 _MAX_TEXT = 30_000
@@ -128,6 +129,14 @@ def pdf_pictures(file: Path, first: int, count: int) -> list[str]:
 def pdf_page(file: Path, index: int, password: str | None = None) -> str:
     with pdf.Pages(file, password) as pages:
         return _data_url(pages.picture(index, side=_SIDE))
+
+
+def pdf_edited(operation_id: str, file: Path, options: dict[str, Any], index: int) -> dict[str, Any]:
+    """A page the way it looks after an operation, and the boxes of the items that were added."""
+    operation = operations.find(operation_id)
+    data, boxes = operation.preview(detect(file), operation.clean(options), index)
+    with pdf.Pages(data) as pages:
+        return {"url": _data_url(pages.picture(0, side=_PAGE_VIEW), _PAGE_VIEW), "boxes": boxes}
 
 
 class Compressed:

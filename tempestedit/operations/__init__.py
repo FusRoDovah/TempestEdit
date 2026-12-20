@@ -12,16 +12,19 @@ from tempestedit.operations.document import (DocumentCompress, DocumentConvert, 
 from tempestedit.operations.ebook import EbookConvert, EbookExtract, EbookMetadata
 from tempestedit.operations.image_convert import ImageConvert
 from tempestedit.operations.pdf_compress import PdfCompress
+from tempestedit.operations.pdf_edit import PdfEdit
 from tempestedit.operations.pdf_export import PdfExport
+from tempestedit.operations.pdf_info import PdfForm, PdfInfo
 from tempestedit.operations.pdf_pages import PdfBuild, PdfSplit
 from tempestedit.operations.pdf_protect import PdfProtect
+from tempestedit.operations.pdf_stamp import PdfStamp
 from tempestedit.operations.subtitle_convert import SubtitleConvert
 from tempestedit.operations.video import VideoConvert
 
 OPERATIONS: dict[str, Operation] = {op.id: op for op in (
     ImageConvert(), Animation(), PdfBuild(), PdfSplit(), PdfCompress(), PdfProtect(),
-    PdfExport(), VideoConvert(), AudioConvert(), SubtitleConvert(), DocumentConvert(), DocumentMerge(), DocumentSplit(),
-    DocumentCompress(), DocumentMetadata(), EbookConvert(), EbookMetadata(), EbookExtract(),
+    PdfExport(), PdfEdit(), PdfStamp(), PdfForm(), PdfInfo(), VideoConvert(), AudioConvert(),
+    SubtitleConvert(), DocumentConvert(), DocumentMerge(), DocumentSplit(), DocumentCompress(), DocumentMetadata(), EbookConvert(), EbookMetadata(), EbookExtract(),
     ArchiveCreate(), ArchiveExtract(), ArchiveConvert())}
 
 
