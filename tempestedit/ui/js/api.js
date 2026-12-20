@@ -27,6 +27,20 @@ export async function call(name, ...args) {
   return reply.data;
 }
 
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch { // the window did not have the focus
+    const field = document.createElement('textarea');
+    field.value = text;
+    document.body.append(field);
+    field.select();
+    document.execCommand('copy');
+    field.remove();
+  }
+  toast('Copied');
+}
+
 /** Like call(), but shows the problem to the user and returns undefined. */
 export async function request(name, ...args) {
   try {

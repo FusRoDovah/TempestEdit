@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.13.0
+
+**New in Image Tools**
+
+- Put texts, logos and other pictures on top of your images and move them with the mouse, or pixelate, blur, cover and erase areas.
+  All added images can get the same, for example as a watermark
+- Collages that arrange any pictures without cutting them, and images side by side, below each other or as a grid, with gaps,
+  round corners and a colour or transparency behind
+- Split an image into equal parts or tiles of a fixed size
+- See camera, exposure, location, colour profile and hidden texts of an image
+- Change description, author, copyright and date of JPG, PNG and WebP files, remove only the location, or remove everything.
+  The picture is not saved again, so it loses no quality
+- Pick exact colours from a picture as HEX, RGB and HSL, and see its main colours
+- New sliders for exposure, gamma and the opacity of the whole picture, also for animations
+
+**Fixed**
+
+- Photos with camera settings can be saved as TIFF again. Before, this failed if metadata were kept
+- Letters like ä, é and ß in metadata stay as they are in converted images
+
+**Good to know**
+
+- Removing metadata also removes the extra pictures and short videos that phones hide behind a JPG photo.
+- Metadata of HEIC, AVIF, TIFF and RAW files can be read, but not changed.
+- Windows 10 or 11, 64 bit. The program is not signed, so Windows may warn about an unknown publisher.
+
 ## 0.12.0
 
 **New image formats**

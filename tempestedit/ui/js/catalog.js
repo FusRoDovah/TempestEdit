@@ -4,11 +4,17 @@
 export const SECTIONS = [
   { id: 'home', title: 'Home', icon: 'apps' },
   { id: 'image', title: 'Image Tools', icon: 'image', tools: [
-    ['Resize Image', 'Exact pixels, percent or maximum size', 'photo_size_select_large'],
-    ['Convert Image', 'PNG, JPG, WebP, AVIF, HEIC, TIFF, BMP, ICO', 'transform'],
-    ['Open RAW, HEIC & SVG', 'Photos of cameras and iPhones, and drawings', 'image'],
-    ['Crop & Rotate Image', 'Free or fixed shape, flip and turn', 'crop'],
-    ['Compress Image', 'Quality, colours and metadata', 'compress'],
+    ['Resize Image', 'Exact pixels, percent or maximum size', 'photo_size_select_large', 'edit'],
+    ['Convert Image', 'PNG, JPG, WebP, AVIF, HEIC, TIFF, BMP, ICO', 'transform', 'edit'],
+    ['Open RAW, HEIC & SVG', 'Photos of cameras and iPhones, and drawings', 'image', 'edit'],
+    ['Crop & Rotate Image', 'Free or fixed shape, flip and turn', 'crop', 'edit'],
+    ['Compress Image', 'Quality, colours and metadata', 'compress', 'edit'],
+    ['Watermark & Text on Image', 'Logos, texts and pictures on top, or hide areas', 'branding_watermark', 'layers'],
+    ['Photo Collage', 'Arranges pictures without cutting them', 'apps', 'combine'],
+    ['Combine Images', 'Side by side, below each other or as a grid', 'view_column', 'combine'],
+    ['Split Image', 'Into equal parts or tiles of a fixed size', 'content_cut', 'split'],
+    ['Image Metadata', 'See, change or remove camera, date and location', 'info', 'info'],
+    ['Colour Picker', 'Exact colours of a picture as HEX, RGB and HSL', 'auto_fix_high', 'info'],
   ] },
   { id: 'gif', title: 'GIF & Animation', icon: 'gif_box', tools: [
     ['GIF Maker', 'From images, videos or other animations', 'animated_images'],

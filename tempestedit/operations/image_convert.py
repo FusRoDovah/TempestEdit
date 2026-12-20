@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import io
 import math
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import numpy
 from PIL import Image, ImageCms, ImageOps
 
-from tempestedit.core import pictures
-from tempestedit.core.detect import IMAGE, RAW, FileInfo
+from tempestedit.core import image_facts, pictures
+from tempestedit.core.detect import IMAGE, RAW, FileInfo, detect
 from tempestedit.core.errors import ProcessingError
-from tempestedit.operations import edits, effects
+from tempestedit.operations import edits, effects, layers
 from tempestedit.operations.base import Context, Operation
 
 Image.MAX_IMAGE_PIXELS = 125_000_000  # Pillow refuses files above twice this size
@@ -24,8 +25,9 @@ TARGETS = {"webp": "WEBP", "png": "PNG", "jpg": "JPEG", "avif": "AVIF", "tiff": 
 LOSSY = {"webp", "jpg", "avif", "heic"}
 # The HEIC encoder counts differently: the second row looks like a JPG with the first (measured with photos).
 _HEIC_QUALITY = (1, 30, 60, 85, 95, 100), (5, 31, 43, 54, 62, 80)
+_OVERLAY = 2000  # pixels of an SVG file on top of a picture
 _ICONS = (16, 24, 32, 48, 64, 128, 256)
-_OPAQUE = {"jpg", "bmp"}
+OPAQUE = {"jpg", "bmp"}
 _MAX_SIDE = {"webp": 16_383, "jpg": 65_500}
 _COPYABLE = {"1", "L", "LA", "P", "RGB", "RGBA", "I;16"}  # PNG and TIFF store these unchanged
 
@@ -42,7 +44,10 @@ def open_image(info: FileInfo, side: int = 0) -> Image.Image:
             if getattr(image, "is_animated", False) and image.format not in ("MPO", "HEIF"):
                 raise ProcessingError("This file has several frames or pages. Only still images "
                                       "are supported so far")
-            return ImageOps.exif_transpose(image)
+            upright = ImageOps.exif_transpose(image)
+            if info.format == "tiff" and (facts := pictures.facts(info.path)):
+                upright.info["exif"] = facts  # Pillow does not hand them on from TIFF files
+            return upright
     except (FileNotFoundError, PermissionError):
         raise
     except Image.DecompressionBombError:
@@ -69,13 +74,24 @@ def to_rgb(image: Image.Image) -> Image.Image:
     return image.convert("RGBA" if alpha else "RGB")
 
 
+@lru_cache(maxsize=4)
+def _overlay(path: str, changed: int) -> Image.Image:
+    return to_rgb(open_image(detect(Path(path)), _OVERLAY)).convert("RGBA")
+
+
+def _reels(options: dict[str, Any]) -> dict[str, layers.Reel]:
+    """The pictures that are put on top."""
+    paths = {layer["path"] for layer in options["layers"] if layer["kind"] == "image"}
+    return {path: (lambda _, path=path: _overlay(path, Path(path).stat().st_mtime_ns), [1000.0]) for path in paths}
+
+
 def render(image: Image.Image, options: dict[str, Any], context: Context) -> Image.Image:
     """Apply all changes. The result carries no metadata."""
     target = options["format"]
     info = image.info
     image = edits.turn(image, options)
     image.info = info
-    changed = effects.active(options)
+    changed = effects.active(options) or bool(options["layers"])
     if changed:
         image = effects.cut_out(effects.tilt(to_rgb(image), options), options)
         image.info = info
@@ -93,13 +109,14 @@ def render(image: Image.Image, options: dict[str, Any], context: Context) -> Ima
         image = to_rgb(image)
         image = edits.look(effects.resize(image, size, options), options)
         if changed:
-            image = effects.frame(effects.extend(effects.paint(image, options), options), options)
+            image = effects.extend(effects.paint(image, options), options)
+            image = effects.frame(layers.draw(image, options["layers"], reels=_reels(options)), options)
             if options["trim_clear"] and (box := effects.visible_box(image)):
                 image = image.crop(box)
             if limit and max(image.size) > limit:
                 raise ProcessingError(f"{target.upper()} allows at most {limit} pixels per side")
         context.step(0.5)
-        if target in _OPAQUE and image.mode == "RGBA":
+        if target in OPAQUE and image.mode == "RGBA":
             backdrop = Image.new("RGB", image.size, options["background"])
             backdrop.paste(image, mask=image.getchannel("A"))
             image = backdrop
@@ -118,12 +135,15 @@ def render(image: Image.Image, options: dict[str, Any], context: Context) -> Ima
 def encode(image: Image.Image, source: Image.Image, options: dict[str, Any], target: Any) -> None:
     fmt = options["format"]
     extra: dict[str, Any] = {}
+    blocks: dict[int, Any] = {}
     if image.info.get("icc_profile"):
         extra["icc_profile"] = image.info["icc_profile"]
     if options["metadata"]:
         exif = source.getexif()
+        if fmt == "tiff":
+            blocks = image_facts.split_blocks(exif)
         if len(exif) and fmt != "bmp":
-            extra["exif"] = exif.tobytes()
+            extra["exif"] = image_facts.exif_bytes(exif)
         if source.info.get("dpi") and fmt in ("png", "jpg", "tiff", "bmp"):
             extra["dpi"] = source.info["dpi"]
     if fmt in LOSSY:
@@ -145,6 +165,8 @@ def encode(image: Image.Image, source: Image.Image, options: dict[str, Any], tar
     elif fmt == "tiff":
         extra["compression"] = "tiff_adobe_deflate"
     image.save(target, TARGETS[fmt], **extra)
+    if blocks:
+        image_facts.add_blocks(target, blocks)
 
 
 def _enlarged(info: FileInfo, drawing: Image.Image, options: dict[str, Any]) -> tuple[Image.Image, dict[str, Any]]:
@@ -175,7 +197,7 @@ class ImageConvert(Operation):
         if fmt not in TARGETS:
             raise ProcessingError(f"Images cannot be saved as {fmt}")
         return {
-            **edits.clean(options), **effects.clean(options),
+            **edits.clean(options), **effects.clean(options), "layers": layers.clean(options),
             "format": fmt,
             "quality": edits.number(options, "quality", 1, 100, 85),
             "palette": bool(options.get("palette")) and fmt == "png",
@@ -189,7 +211,19 @@ class ImageConvert(Operation):
             parts.append(f"quality {options['quality']}%")
         if options["palette"]:
             parts.append("256 colours")
-        return " · ".join(parts + edits.summary(options) + effects.summary(options))
+        return " · ".join(parts + edits.summary(options) + effects.summary(options) + layers.summary(options["layers"]))
+
+    def inputs(self, info: FileInfo, options: dict[str, Any]) -> list[Path]:
+        return [info.path, *{Path(layer["path"]) for layer in options["layers"] if layer["kind"] == "image"}]
+
+    def stage(self, info: FileInfo, options: dict[str, Any]) -> tuple[Image.Image, list[list[float] | None]]:
+        """The picture without anything around it, and where its layers are."""
+        options = {**effects.bare(options), "format": "png", "palette": False}
+        source = open_image(info)
+        if info.format == "svg":
+            source, options = _enlarged(info, source, options)
+        image = render(source, options, Context())
+        return image, layers.boxes(image.size, options["layers"], reels=_reels(options))
 
     def run(self, info: FileInfo, options: dict[str, Any], folder: Path, context: Context) -> Path:
         context.step(0.05)

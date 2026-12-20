@@ -155,6 +155,22 @@ class Bridge:
         return previews.trial(operation, Path(path), options, self._preview_dir)
 
     @_reply
+    def image_stage(self, path: str, options: dict[str, Any]) -> dict[str, Any]:
+        return previews.image_stage(Path(path), options)
+
+    @_reply
+    def image_joined(self, options: dict[str, Any]) -> dict[str, Any]:
+        return previews.image_joined(options)
+
+    @_reply
+    def image_details(self, path: str) -> dict[str, Any]:
+        return previews.image_details(Path(path))
+
+    @_reply
+    def image_color(self, path: str, x: float, y: float) -> str:
+        return previews.image_color(Path(path), x, y)
+
+    @_reply
     def open_clip(self, clip: dict[str, Any]) -> dict[str, Any]:
         return previews.open_clip(clip)
 

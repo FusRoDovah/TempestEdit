@@ -1,10 +1,13 @@
-// Image Tools: one set of options for all added images, with a real preview of the result.
+// Image Tools. Edit and On Top: one set of options for all added images, with a real preview of the result.
+// The other tabs are in image_more.js.
 
 import { call, request, toast } from '../api.js';
 import { button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
-import { colorField, cropTool, defaults, editGroups, slider } from '../edits.js';
+import { colorField, cropTool, defaults, editGroups, slider, tabs } from '../edits.js';
 import { effectGroups } from '../effects.js';
+import { layerPanel, layerTool } from '../overlay.js';
 import { browseFiles, browseFolder, listen, removeFiles, state } from '../state.js';
+import { combine, details, split } from './image_more.js';
 
 const OPERATION = 'image.convert';
 const FORMATS = [['webp', 'WebP (small, modern)'], ['png', 'PNG (lossless)'], ['jpg', 'JPG (compatible)'],
@@ -17,10 +20,14 @@ const hint = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-varian
 
 let options = null; // kept while the program runs, so switching pages loses nothing
 let selected = null;
+let tab = 'edit';
+const TABS = [['edit', 'Edit & Convert'], ['layers', 'Text & Pictures on Top'], ['combine', 'Combine & Collage'], ['split', 'Split'], ['info', 'Metadata & Colours']];
+const VIEWS = { combine, split, info: details };
 
-export function show(root) {
+export function show(root, section, open, wanted) {
+  if (wanted) tab = wanted;
   options ??= { ...state.defaults[OPERATION], ...defaults(), format: state.settings.image_format, quality: state.settings.image_quality,
-    metadata: state.settings.keep_metadata, palette: false, background: '#ffffff' };
+    metadata: state.settings.keep_metadata, palette: false, background: '#ffffff', layers: [] };
 
   const images = () => state.files.filter((file) => file.operations.includes(OPERATION));
   let alive = true;
@@ -32,7 +39,8 @@ export function show(root) {
   let problem = '';
   let timer = 0;
 
-  const title = h('div');
+  let leave = () => {};
+  const title = h('div', { class: 'contents' });
   const body = h('div', { class: 'contents' });
   const list = h('div', { class: 'flex flex-col gap-gutter-xs max-h-56 overflow-y-auto pr-gutter-xs' });
   const picture = h('img', { class: 'max-w-full max-h-full object-contain', alt: 'Preview' });
@@ -44,6 +52,7 @@ export function show(root) {
   } }, text);
   const before = sideButton('original', 'Original');
   const after = sideButton('result', 'Result');
+  const sides = h('div', { class: 'flex gap-gutter-xs' }, before, after);
   const facts = h('span', { class: 'caption tabular-nums' });
   const saved = h('span', { class: 'font-mono text-mono-sm tabular-nums h-4' });
 
@@ -54,20 +63,30 @@ export function show(root) {
     drawPreview();
   });
 
+  const layers = { still: true, layers: options.layers, selected: options.layers.length - 1, frames: 1, selection: () => null };
+  const handles = layerTool(picture, layers, (redraw) => {
+    if (redraw) drawOptions();
+    touched();
+  });
+  const arranging = () => tab === 'layers'; // shows the picture without borders, so that the handles fit
+
   // Preview -------------------------------------------------------------
 
   function drawPreview() {
     const shown = side === 'original' ? original : result;
+    sides.hidden = arranging();
     before.setAttribute('aria-pressed', String(side === 'original'));
     after.setAttribute('aria-pressed', String(side === 'result'));
     picture.hidden = !shown;
     if (shown && picture.src !== shown.url) picture.src = shown.url;
     crop.draw();
+    handles.draw(arranging() && result?.boxes && side === 'result' ? result.boxes : []);
     note.hidden = Boolean(shown);
     note.textContent = problem || 'Creating preview…';
-    facts.textContent = shown ? `${shown.width} × ${shown.height} · ${shown.format.toUpperCase()} · ${size(shown.size)}` : '';
-    const smaller = original && result && result.size <= original.size;
-    saved.textContent = original && result ? `${size(original.size)} → ${size(result.size)} · ${change(original.size, result.size)}` : '';
+    facts.textContent = shown ? `${shown.width} × ${shown.height} · ${shown.format.toUpperCase()}${shown.size === undefined ? '' : ` · ${size(shown.size)}`}` : '';
+    const weighed = original && result?.size !== undefined;
+    const smaller = weighed && result.size <= original.size;
+    saved.textContent = weighed ? `${size(original.size)} → ${size(result.size)} · ${change(original.size, result.size)}` : '';
     saved.classList.toggle('text-status-complete', Boolean(smaller));
     saved.classList.toggle('text-status-paused', !smaller);
   }
@@ -88,8 +107,9 @@ export function show(root) {
           original = { ...loaded, path };
           if (alive) drawOptions();
         }
-        const tried = await call('trial', OPERATION, path, wanted);
-        if (selected === path && !again) { result = tried; problem = ''; }
+        const mode = tab;
+        const tried = await (arranging() ? call('image_stage', path, wanted) : call('trial', OPERATION, path, wanted));
+        if (selected === path && !again && mode === tab) { result = tried; problem = ''; }
       } catch (error) {
         if (selected === path && !again) { result = null; problem = error.message; }
       }
@@ -125,6 +145,13 @@ export function show(root) {
 
   function drawOptions() {
     const count = images().length;
+    if (arranging()) {
+      panel.replaceChildren(...[...layerPanel(layers, (redraw) => { if (redraw) drawOptions(); touched(); }),
+        options.layers.length > 0 && count > 1 && hint('All added images get the same. Positions and sizes fit to every image.'),
+        hint('Format, size and everything else are under Edit & Convert.'),
+        button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true)].filter(Boolean));
+      return;
+    }
     panel.replaceChildren(...[
       labelled('SAVE AS', select(FORMATS, options.format, (value) => set('format', value, true))),
       LOSSY.includes(options.format) && slider('QUALITY', options, 'quality', [10, 100], set),
@@ -173,8 +200,8 @@ export function show(root) {
   const workspace = h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
     h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
       h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
-        h('div', { class: 'flex items-center justify-between gap-gutter-md' }, h('div', { class: 'flex gap-gutter-xs' }, before, after), facts),
-        h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, crop.layer, note),
+        h('div', { class: 'flex items-center justify-between gap-gutter-md' }, sides, facts),
+        h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, note),
         saved),
       h('div', { class: 'card p-gutter-md' }, list)),
     panel);
@@ -182,13 +209,29 @@ export function show(root) {
   function draw() {
     const files = images();
     const total = files.reduce((sum, file) => sum + file.size, 0);
-    title.replaceChildren(heading('Image Tools', files.length ? `${plural(files.length, 'image')} · ${size(total)}` : 'Resize, convert and compress',
+    title.replaceChildren(heading('Image Tools', files.length ? `${plural(files.length, 'image')} · ${size(total)}` : 'Edit, convert, compress, combine and split',
       files.length > 0 && button('Clear', () => removeFiles(files.map((file) => file.path))),
-      button('Add Folder', browseFolder), button('Add Images', browseFiles, !files.length)));
+      button('Add Folder', browseFolder), button('Add Images', browseFiles, !files.length)),
+    tabs(TABS, tab, (key) => {
+      tab = key;
+      side = 'result';
+      result = null;
+      problem = '';
+      if (crop.active) crop.toggle(false);
+      draw();
+      if (!VIEWS[tab] && images().length) choose(selected);
+    }));
+    leave();
+    leave = () => {};
     if (!files.length) {
       selected = null;
       body.replaceChildren(empty('image', state.files.length ? 'None of the added files is a supported image.'
         : 'Drop images here or add them with the button above.'));
+      return;
+    }
+    if (VIEWS[tab]) {
+      body.replaceChildren();
+      leave = VIEWS[tab](body, files) ?? (() => {});
       return;
     }
     if (!workspace.isConnected) body.replaceChildren(workspace);
@@ -200,5 +243,5 @@ export function show(root) {
   root.append(title, body);
   draw();
   const stop = listen((what) => { if (what === 'files') draw(); });
-  return () => { alive = false; clearTimeout(timer); stop(); };
+  return () => { alive = false; clearTimeout(timer); leave(); stop(); };
 }

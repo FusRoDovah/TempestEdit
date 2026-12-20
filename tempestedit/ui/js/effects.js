@@ -49,10 +49,11 @@ export function effectGroups(options, set, base) {
   });
   const pair = (...children) => h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, ...children);
   const picture = [
-    group('Canvas', differs('canvas_width', 'canvas_height', 'trim_clear'),
+    group('Canvas', differs('canvas_width', 'canvas_height', 'trim_clear', 'opacity'),
       pair(number('WIDTH (PX)', options, 'canvas_width', set, 'as it is'), number('HEIGHT (PX)', options, 'canvas_height', set, 'as it is')),
       labelled('POSITION OF THE PICTURE', select(PLACES, options.canvas_place, (value) => set('canvas_place', value))),
       maybeColor('Fill the new space', options, 'canvas_color', set),
+      slider('OPACITY OF THE PICTURE', options, 'opacity', [1, 100], set),
       checkbox('Cut off transparent edges', options.trim_clear, (value) => set('trim_clear', value))),
     group('Remove Background', options.key !== 'none',
       labelled('REMOVE', select(KEYS, options.key, (value) => set('key', value, true))),
@@ -70,14 +71,16 @@ export function effectGroups(options, set, base) {
       ])),
   ];
   const styles = [
-    group('Filter', differs('preset', 'hue', 'lightness', 'tint', 'vignette'),
+    group('Light & Filter', differs('exposure', 'gamma', 'preset', 'hue', 'lightness', 'tint', 'vignette'),
       labelled('LOOK', select(PRESETS, options.preset, (value) => set('preset', value))),
+      slider('EXPOSURE', options, 'exposure', [-30, 30], set, ' / 10 stops'),
+      slider('GAMMA', options, 'gamma', [20, 300], set),
       slider('HUE', options, 'hue', [-180, 180], set, '°'),
       slider('LIGHTNESS', options, 'lightness', [0, 200], set),
       slider('TINT', options, 'tint', [0, 100], set),
       colorField('Tint colour', options, 'tint_color', set),
       slider('DARK CORNERS', options, 'vignette', [0, 100], set),
-      reset('preset', 'hue', 'lightness', 'tint', 'vignette')),
+      reset('exposure', 'gamma', 'preset', 'hue', 'lightness', 'tint', 'vignette')),
     group('Art', differs('art', 'noise'),
       labelled('STYLE', select(ARTS, options.art, (value) => set('art', value, true))),
       options.art !== 'none' && slider('STRENGTH', options, 'art_amount', [1, 100], set),

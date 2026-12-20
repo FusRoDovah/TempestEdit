@@ -25,6 +25,7 @@ function title(layer) {
 /**
  * The list of layers and the controls of the selected one.
  * model: { layers, selected, frames, selection() -> [first, last] or null }; changed(redraw) after every change.
+ * A still image has model.still, and no controls for time.
  */
 export function layerPanel(model, changed) {
   const { layers } = model;
@@ -55,7 +56,7 @@ export function layerPanel(model, changed) {
       changed(true);
     }));
 
-  const common = current ? [
+  const common = current && !model.still ? [
     h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, range('FROM FRAME', 'first', '1'), range('TO FRAME', 'last', 'last')),
     model.selection() && button('Use Selected Frames', () => {
       [current.first, current.last] = model.selection();
@@ -66,16 +67,16 @@ export function layerPanel(model, changed) {
   const controls = {
     text: () => [
       labelled('TEXT', h('textarea', { class: 'field', rows: 2, maxlength: 500, 'aria-label': 'Layer text', value: current.text, oninput: (event) => set('text', event.target.value) })),
-      h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'These are replaced: {seconds} {time} {left} {frame} {frames}'),
+      !model.still && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'These are replaced: {seconds} {time} {left} {frame} {frames}'),
       fontField(current, 'font', set),
-      labelled('MOVEMENT', select(MOVES, current.move, (value) => set('move', value))),
+      !model.still && labelled('MOVEMENT', select(MOVES, current.move, (value) => set('move', value))),
       ...free(),
       colorField('Colour', current, 'color', set),
       slider('OUTLINE', current, 'outline', [0, 100], set),
       colorField('Outline colour', current, 'outline_color', set),
       maybeColor('Box behind the text', current, 'back', set, '#000000')],
     image: () => [chooser('image', current, 'path', (key, path) => { if (path) set(key, path, true); }), ...free(),
-      checkbox('Repeat a shorter animation', current.repeat, (value) => set('repeat', value))],
+      !model.still && checkbox('Repeat a shorter animation', current.repeat, (value) => set('repeat', value))],
     area: () => [tabs(METHODS, current.method, (key) => set('method', key, true)),
       current.method === 'erase' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Fills the area from its surroundings. Works best on even backgrounds.'),
       ['pixelate', 'blur'].includes(current.method) && slider('STRENGTH', current, 'strength', [1, 100], set),
@@ -84,14 +85,15 @@ export function layerPanel(model, changed) {
   return [
     h('div', { class: 'grid grid-cols-2 gap-gutter-xs' },
       button('Add Text', () => add({ ...TEXT, y: layers.some((layer) => layer.kind === 'text') ? 0.5 : 0.85 })),
-      button('Add Counter', () => add({ ...TEXT, text: '{seconds} s', x: 0.85, y: 0.1, size: 10 })),
+      !model.still && button('Add Counter', () => add({ ...TEXT, text: '{seconds} s', x: 0.85, y: 0.1, size: 10 })),
       button('Add Image', async () => {
         const path = await request('choose_one', 'image');
         if (path) add({ ...IMAGE, path });
       }),
       button('Hide an Area', () => add(AREA))),
     layers.length ? h('div', { class: 'flex flex-col gap-gutter-xs' }, layers.map(row))
-      : h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Put texts, counters, images or other animations on top, or hide parts of the picture. Everything can be moved with the mouse.'),
+      : h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, model.still ? 'Put texts, logos and other pictures on top, or hide parts of the picture. Everything can be moved with the mouse.'
+        : 'Put texts, counters, images or other animations on top, or hide parts of the picture. Everything can be moved with the mouse.'),
     ...(current ? [...controls[current.kind](), ...common] : []),
   ].filter(Boolean);
 }

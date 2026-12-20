@@ -7,16 +7,18 @@ import io
 import shutil
 import threading
 import uuid
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable
 
 from PIL import Image
 
 from tempestedit import operations
-from tempestedit.core import documents, ebooks, media, packages, paths, pdf, pdf_compare, web
+from tempestedit.core import documents, ebooks, image_facts, media, packages, paths, pdf, pdf_compare, web
 from tempestedit.core.detect import IMAGE, FileInfo, detect
 from tempestedit.core.errors import Cancelled, ProcessingError
 from tempestedit.operations import animation
+from tempestedit.operations import image_join
 from tempestedit.operations.image_convert import READABLE, open_image, to_rgb
 from tempestedit.system.downloads import Missing
 
@@ -49,6 +51,41 @@ def picture(file: Path) -> dict[str, Any]:
     image = open_image(info)
     return {"url": _data_url(image), "width": image.width, "height": image.height,
             "size": info.size, "format": info.format}
+
+
+@lru_cache(maxsize=2)
+def _opened(file: Path, changed: int) -> Image.Image:
+    return open_image(detect(file))
+
+
+def image_stage(file: Path, options: dict[str, Any]) -> dict[str, Any]:
+    """A picture with its layers, and their places."""
+    operation, info = operations.find("image.convert"), detect(file)
+    operation.check(info)
+    image, boxes = operation.stage(info, operation.clean(options))
+    return {"url": _data_url(image), "width": image.width, "height": image.height, "format": info.format, "boxes": boxes}
+
+
+def image_joined(options: dict[str, Any]) -> dict[str, Any]:
+    operation = operations.find("image.join")
+    options = operation.clean(options)
+    operation.ready(options)
+    image, size = image_join.combine(options, operations.Context(), draft=True)
+    return {"url": _data_url(image), "width": size[0], "height": size[1]}
+
+
+def image_details(file: Path) -> dict[str, Any]:
+    info, image = detect(file), _opened(file, file.stat().st_mtime_ns)
+    return {**image_facts.facts(file, info.format, image), "colors": image_facts.colors(to_rgb(image)), "format": info.format,
+            "mislabeled": info.mislabeled, "width": image.width, "height": image.height, "url": _data_url(image)}
+
+
+def image_color(file: Path, x: float, y: float) -> str:
+    """The exact colour at a place given in parts of the picture."""
+    image = _opened(file, file.stat().st_mtime_ns)
+    at = min(image.width - 1, max(0, int(x * image.width))), min(image.height - 1, max(0, int(y * image.height)))
+    red, green, blue, *alpha = to_rgb(image.crop((*at, at[0] + 1, at[1] + 1))).getpixel((0, 0))
+    return f"#{red:02x}{green:02x}{blue:02x}" + (f"{alpha[0]:02x}" if alpha and alpha[0] < 255 else "")
 
 
 def open_clip(given: dict[str, Any]) -> dict[str, Any]:

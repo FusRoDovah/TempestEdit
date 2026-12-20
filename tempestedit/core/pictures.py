@@ -16,6 +16,7 @@ from PIL import Image, TiffImagePlugin
 
 from tempestedit.core.detect import RAW
 from tempestedit.core.errors import ProcessingError
+from tempestedit.core.image_facts import exif_bytes
 
 pillow_heif.register_heif_opener()
 
@@ -60,12 +61,12 @@ def _develop(path: Path) -> Image.Image:
         raise ProcessingError("The RAW format of this camera is not supported") from None
     except (rawpy.LibRawError, ValueError) as exc:
         raise ProcessingError("This file is damaged or incomplete") from exc
-    if facts := _facts(path, small):
-        image.info["exif"] = facts
+    if known := facts(path, small):
+        image.info["exif"] = known
     return image
 
 
-def _facts(path: Path, small: bytes) -> bytes:
+def facts(path: Path, small: bytes = b"") -> bytes:
     """Camera, date and settings, from the file itself and the preview picture in it."""
     found = []
     with path.open("rb") as file:
@@ -103,7 +104,7 @@ def _facts(path: Path, small: bytes) -> bytes:
         if values:  # an empty block cannot be written
             result.get_ifd(block).update(values)
     try:
-        return result.tobytes() if len(result) or any(blocks.values()) else b""
+        return exif_bytes(result)
     except Exception:  # unusual values: the photo matters more than its metadata
         return b""
 

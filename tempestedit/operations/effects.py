@@ -58,6 +58,7 @@ def clean(options: dict[str, Any]) -> dict[str, Any]:
         "key_shrink": number("key_shrink", 0, 20, 0), "key_feather": number("key_feather", 0, 20, 0),
         "key_despill": bool(options.get("key_despill")), "key_fill": color("key_fill", ""),
         "hue": number("hue", -180, 180, 0), "lightness": number("lightness", 0, 200, 100),
+        "exposure": number("exposure", -50, 50, 0), "gamma": number("gamma", 10, 500, 100), "opacity": number("opacity", 1, 100, 100),
         "tint": number("tint", 0, 100, 0), "tint_color": color("tint_color", "#00e5ff"),
         "preset": edits.choice(options, "preset", PRESETS, "none"),
         "art": edits.choice(options, "art", ARTS, "none"), "art_amount": number("art_amount", 1, 100, 30),
@@ -89,6 +90,7 @@ def clean(options: dict[str, Any]) -> dict[str, Any]:
 
 
 _NAMES = {"tilt": "tilted", "key": "background removed", "hue": "hue", "lightness": "lightness", "tint": "tinted",
+          "exposure": "exposure", "gamma": "gamma", "opacity": "partly transparent",
           "noise": "noise", "swirl": "swirl", "implode": "bulge", "wave": "wave", "vignette": "vignette",
           "caption": "caption", "border": "border", "corners": "round corners", "fuzzy": "soft edges",
           "camera": "camera frame", "polaroid": "polaroid", "reflect": "reflection",
@@ -223,6 +225,9 @@ def paint(image: Image.Image, options: dict[str, Any], seed: int = 0) -> Image.I
     plain = _distort(plain, options)
     if options["vignette"]:
         plain = _vignette(plain, options["vignette"] / 100)
+    if options["opacity"] < 100:
+        plain = plain.convert("RGBA")
+        plain.putalpha(plain.getchannel("A").point(lambda value: round(value * options["opacity"] / 100)))
     return plain
 
 
@@ -245,6 +250,10 @@ def turn_hue(image: Image.Image, degrees: float) -> Image.Image:
 
 
 def _tones(image: Image.Image, options: dict[str, Any]) -> Image.Image:
+    if options["exposure"]:  # in tenths of a stop; light doubles with every stop
+        image = _curve(image, lambda value: value * 2 ** (options["exposure"] / 22))
+    if options["gamma"] != 100:
+        image = _curve(image, lambda value: value ** (100 / options["gamma"]))
     if options["hue"]:
         image = turn_hue(image, options["hue"])
     if options["lightness"] != 100:
