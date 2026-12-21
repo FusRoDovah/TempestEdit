@@ -38,6 +38,7 @@ class Settings:
     menu_tools: bool = True
     menu_archive: bool = True
     look: str = "classic"  # or "tempest": the shared Tempest theme
+    home_share: bool = True  # recent file work for TempestHome (system/shared.py)
 
 
 def validate(key: str, value: Any) -> Any:

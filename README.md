@@ -114,6 +114,12 @@ The entries are only made for your user account, without administrator rights, a
 The uninstaller does that for
 you; if you use the ZIP file, do it before you delete TempestEdit.
 
+## TempestHome
+
+For TempestHome, Edit keeps `%APPDATA%\Tempest\activity\tempestedit.json` up to date with the files you processed last,
+which Home shows on its dashboard. The file stays on this computer; *Share recent file work with TempestHome* in the settings
+switches it off and removes it, and clearing the history empties it. Edit works the same without TempestHome.
+
 ## Start
 
 **Installer:** download `TempestEdit-…-setup.exe` from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest) and

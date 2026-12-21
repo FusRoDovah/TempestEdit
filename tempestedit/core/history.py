@@ -6,6 +6,7 @@ import json
 import sqlite3
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ class History:
     def __init__(self, file: Path, limit: int = 5000) -> None:
         file.parent.mkdir(parents=True, exist_ok=True)
         self.limit = limit
+        self._listeners: list[Callable[[], None]] = []
         self._lock = threading.Lock()
         self._db = sqlite3.connect(file, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
@@ -38,6 +40,14 @@ class History:
                              f" VALUES ({','.join('?' * len(_COLUMNS))})", values)
             self._db.execute("DELETE FROM history WHERE id NOT IN"
                              " (SELECT id FROM history ORDER BY id DESC LIMIT ?)", (self.limit,))
+        self._changed()
+
+    def on_change(self, listener: Callable[[], None]) -> None:
+        self._listeners.append(listener)
+
+    def _changed(self) -> None:
+        for listener in self._listeners:
+            listener()
 
     def search(self, text: str = "", limit: int = 200) -> list[dict[str, Any]]:
         escaped = text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -59,7 +69,9 @@ class History:
     def remove(self, entry: int) -> None:
         with self._lock, self._db:
             self._db.execute("DELETE FROM history WHERE id = ?", (entry,))
+        self._changed()
 
     def clear(self) -> None:
         with self._lock, self._db:
             self._db.execute("DELETE FROM history")
+        self._changed()

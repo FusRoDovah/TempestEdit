@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**New**
+
+- TempestHome shows the files you processed last on its dashboard. Switch it off with “Share recent file work with
+  TempestHome” in the settings
+
 ## 1.3.0
 
 **New**

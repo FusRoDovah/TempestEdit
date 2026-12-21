@@ -93,6 +93,8 @@ export function show(root) {
         hint('Adds TempestEdit to the menu of the right mouse button. In Windows 11 it is under “Show more options” (or press Shift while you right-click). Up to 100 files can be selected.')),
       card('Performance', number('FILES AT THE SAME TIME', 'parallel'),
         hint('More is faster, but needs more memory with large files.')),
+      card('TempestHome', checkbox('Share recent file work with TempestHome', state.settings.home_share, (value) => setting('home_share', value)),
+        hint('The files you processed last appear on the dashboard of TempestHome. The list stays on this computer, in the shared Tempest folder. TempestEdit works the same without TempestHome.')),
       card('Storage', number('HISTORY ENTRIES TO KEEP', 'history_limit'),
         h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary)), place),
       card('New Versions', ...updateParts()),

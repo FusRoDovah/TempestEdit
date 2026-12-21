@@ -21,6 +21,7 @@ from tempestedit.core.jobs import JobEngine
 from tempestedit.core.presets import Presets
 from tempestedit.core.settings import SettingsStore
 from tempestedit.system import calibre, explorer, inpaint, office, sevenzip, shortcuts, single_instance
+from tempestedit.system.shared import Shared
 
 log = logging.getLogger("tempestedit")
 
@@ -48,6 +49,20 @@ class Desk:
         self.progress = ProgressBridge(self.engine, self.open_main)
         self._lock = threading.RLock()
         self._closing = threading.Event()
+        self._history = history
+        self._shared = Shared(self.bridge._themes.store.root)
+        self._share_lock = threading.Lock()
+        history.on_change(self.share)
+        self.settings.subscribe(lambda _current: self.share())
+        self.share()
+
+    def share(self) -> None:
+        """Brings what TempestHome may show up to date (system/shared.py)."""
+        try:
+            with self._share_lock:
+                self._shared.write(self._shared.items(self._history), self.settings.get().home_share)
+        except Exception:  # noqa: BLE001 - never stops the work itself
+            log.warning("The file for TempestHome could not be updated", exc_info=True)
 
     def open_main(self) -> None:
         import webview
