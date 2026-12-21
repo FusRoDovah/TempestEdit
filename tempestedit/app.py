@@ -102,6 +102,7 @@ class Desk:
 
     def close(self) -> None:
         self._closing.set()
+        self.bridge._themes.close()
         self.bridge._recorder.close()
         self.engine.shutdown()
 
@@ -128,6 +129,11 @@ def main() -> None:
 
     import webview
 
+    from tempestedit.system.themes import prepare_page_files
+    try:
+        prepare_page_files(paths.resource("ui"))
+    except OSError:
+        log.warning("The theme files could not be copied next to the page", exc_info=True)
     desk = Desk()
     handoff.clear_old()
     desk.handle(handoff.take() or [(handoff.OPEN, [])])

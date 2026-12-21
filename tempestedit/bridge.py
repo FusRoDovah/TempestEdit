@@ -22,6 +22,7 @@ from tempestedit.core.player import Player
 from tempestedit.core.presets import Presets
 from tempestedit.operations import pdf_info, pdf_ocr, video
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
+from tempestedit.system.themes import Themes
 from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, sevenzip, shortcuts, sound, update
 
 log = logging.getLogger(__name__)
@@ -86,8 +87,12 @@ class Bridge:
     # pywebview exposes every public attribute, so the rest is private.
 
     def __init__(self, engine: JobEngine, settings: SettingsStore, history: History,
-                 preview_dir: Path, presets: Presets | None = None) -> None:
+                 preview_dir: Path, presets: Presets | None = None, themes: Themes | None = None) -> None:
         self._presets = presets
+        self._themes = themes or Themes()
+        # Theme changes made in TempestHome or any other Tempest app show up at once.
+        self._themes.watch(lambda: self._window and self._window.evaluate_js(
+            "window.tempestThemeChanged && window.tempestThemeChanged()"))
         self._engine = engine
         self._settings = settings
         self._history = history
@@ -598,6 +603,21 @@ class Bridge:
         self._history.clear()
 
     # Settings and system ------------------------------------------------
+
+    # Tempest themes, shared with every Tempest app ----------------------
+
+    @_reply
+    def theme_current(self) -> dict[str, Any]:
+        return self._themes.current()
+
+    @_reply
+    def tempest_themes(self) -> dict[str, Any]:
+        return self._themes.overview()
+
+    @_reply
+    def set_tempest_theme(self, theme: str | None) -> dict[str, Any]:
+        """Edit's own theme, or None to follow the global Tempest theme."""
+        return self._themes.choose(theme)
 
     @_reply
     def set_setting(self, key: str, value: Any) -> dict[str, Any]:

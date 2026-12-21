@@ -6,6 +6,7 @@ __pycache__/
 build/
 dist/
 bin/
+tempestedit/ui/tt/
 .bin-*/
 
 # Design input, kept locally only

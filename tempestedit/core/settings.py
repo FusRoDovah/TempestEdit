@@ -13,6 +13,7 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "output_mode": ("folder", "beside"),
     "menu_output": ("beside", "folder"),
     "image_format": ("webp", "png", "jpg", "avif"),
+    "look": ("classic", "tempest"),
 }
 RANGES = {"parallel": (1, 8), "image_quality": (10, 100), "history_limit": (100, 50_000)}
 
@@ -36,6 +37,7 @@ class Settings:
     menu_compress: bool = True
     menu_tools: bool = True
     menu_archive: bool = True
+    look: str = "classic"  # or "tempest": the shared Tempest theme
 
 
 def validate(key: str, value: Any) -> Any:

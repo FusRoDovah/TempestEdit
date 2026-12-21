@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
 import PyInstaller.__main__  # noqa: E402
+from tempest_themes import data_dir  # noqa: E402
 
 import fetch_tools  # noqa: E402
 from tempestedit import __version__  # noqa: E402
@@ -76,6 +77,7 @@ def main() -> None:
     PyInstaller.__main__.run([
         str(start), "--name", "TempestEdit", "--windowed", "--noconfirm", "--clean",
         "--paths", str(ROOT), "--icon", str(ui / "icon.ico"), "--add-data", f"{ui};tempestedit/ui",
+        *[part for name in ("web", "fonts") for part in ("--add-data", f"{data_dir() / name};tempestedit/ui/tt/{name}")],
         "--add-data", f"{ROOT / 'tempestedit' / 'system' / 'office_worker.py'};tempestedit/system",
         "--hidden-import", "tempestedit.app", "--collect-all", "pypdfium2_raw", "--collect-all", "pypdfium2", "--collect-submodules", "fontTools.ttLib.tables", "--collect-all", "winrt", "--collect-all", "rawpy", "--collect-all", "resvg_py", "--collect-all", "pillow_heif", "--collect-all", "pillow_jxl", "--exclude-module", "onnxruntime.transformers", "--exclude-module", "onnxruntime.quantization", "--exclude-module", "onnxruntime.tools", "--exclude-module", "sympy", "--exclude-module", "tkinter",
         "--distpath", str(dist), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build")])

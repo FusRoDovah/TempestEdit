@@ -3,6 +3,7 @@ import { button, checkbox, h, heading, labelled, select, size } from '../dom.js'
 import { engineLine } from '../engine.js';
 import { updateParts } from '../update.js';
 import { changed, setting, state } from '../state.js';
+import { chooseTempestTheme, tempestThemes } from '../tempest.js';
 
 const card = (title, ...children) => h('section', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
   h('h2', { class: 'font-headline text-headline-md' }, title), ...children);
@@ -45,6 +46,24 @@ export function show(root) {
     hint('Large videos and animations need much space while they are made. A change counts from the next start.'));
   drawPlace();
 
+  // Look: Classic, or the Tempest theme that every Tempest app shares.
+  const look = h('div', { class: 'flex flex-col gap-gutter-sm' });
+  const drawLook = async () => {
+    const parts = [labelled('LOOK', select([['classic', 'Classic'], ['tempest', 'Tempest theme']], state.settings.look,
+      async (value) => { await setting('look', value); drawLook(); }))];
+    if (state.settings.look === 'tempest') {
+      const looks = await tempestThemes();
+      if (looks) {
+        parts.push(labelled('THEME FOR TEMPESTEDIT', select([['', `Follow the global theme (${looks.globalName})`],
+          ...looks.themes.map((one) => [one.id, one.name])], looks.own ?? '', async (value) => { await chooseTempestTheme(value); drawLook(); })));
+        if (looks.mode === 'global') parts.push(hint('TempestHome is set to use one theme for every app, so this choice waits until that changes.'));
+      }
+    }
+    parts.push(hint('Themes are shared by every Tempest app. TempestHome can manage them, but is not needed.'));
+    look.replaceChildren(...parts);
+  };
+  drawLook();
+
   const menu = h('div', { class: 'flex flex-col gap-gutter-sm' });
   const drawMenu = () => {
     const entry = (key, text) => checkbox(text, state.settings[key], async (value) => { await setting(key, value); drawMenu(); });
@@ -69,6 +88,7 @@ export function show(root) {
         number('QUALITY IN %', 'image_quality'),
         checkbox('Keep metadata', state.settings.keep_metadata, (value) => setting('keep_metadata', value)),
         hint('Used the next time TempestEdit starts.')),
+      card('Appearance', look),
       card('Windows Explorer Menu', menu, checkbox('Show TempestEdit under “Send to”', state.settings.send_to, (value) => setting('send_to', value)),
         hint('Adds TempestEdit to the menu of the right mouse button. In Windows 11 it is under “Show more options” (or press Shift while you right-click). Up to 100 files can be selected.')),
       card('Performance', number('FILES AT THE SAME TIME', 'parallel'),

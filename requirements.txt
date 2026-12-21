@@ -21,3 +21,4 @@ winrt-Windows.Storage.Streams>=4!10.0
 winrt-Windows.Globalization>=4!10.0
 winrt-Windows.Foundation>=4!10.0
 winrt-Windows.Foundation.Collections>=4!10.0
+tempest-themes @ git+https://github.com/FusRoDovah/TempestThemes@v0.2.1
