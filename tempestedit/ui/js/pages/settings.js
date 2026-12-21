@@ -53,6 +53,7 @@ export function show(root) {
       async (value) => { await setting('look', value); drawLook(); }))];
     if (state.settings.look === 'tempest') {
       const looks = await tempestThemes();
+      parts.push(checkbox('Show the theme\'s background art', state.settings.theme_art, async (value) => { await setting('theme_art', value); drawLook(); }));
       if (looks) {
         parts.push(labelled('THEME FOR TEMPESTEDIT', select([['', `Follow the global theme (${looks.globalName})`],
           ...looks.themes.map((one) => [one.id, one.name])], looks.own ?? '', async (value) => { await chooseTempestTheme(value); drawLook(); })));

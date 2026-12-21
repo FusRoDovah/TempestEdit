@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**New**
+
+- With the Tempest theme, a theme that has animated background art shows it in place of the slimes, and translucent
+  theme colors let it shine through the panels. Switch it off with “Show the theme's background art” in the settings;
+  with Windows' animation effects off it stands still
+
 ## 1.4.0
 
 **New**

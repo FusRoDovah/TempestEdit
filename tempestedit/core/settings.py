@@ -38,6 +38,7 @@ class Settings:
     menu_tools: bool = True
     menu_archive: bool = True
     look: str = "classic"  # or "tempest": the shared Tempest theme
+    theme_art: bool = True  # the Tempest theme's animated background art, when it has one
     home_share: bool = True  # recent file work for TempestHome (system/shared.py)
 
 

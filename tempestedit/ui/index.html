@@ -9,12 +9,15 @@
   <link rel="stylesheet" href="tt/web/fonts.css">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/tempest.css">
+  <link rel="stylesheet" href="tt/motifs/animations.css">
   <script src="tt/web/tempest-theme.data.js"></script>
   <script src="tt/web/tempest-theme.js"></script>
 </head>
 <body class="bg-dark-background text-dark-on-background font-body antialiased">
   <div id="app-shell" class="relative h-screen flex overflow-hidden">
-    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-25">
+    <!-- The Tempest theme's own background art, when it has one, replaces the ornaments (tempest.js) -->
+    <div id="motif" aria-hidden="true" hidden></div>
+    <div id="ornaments" aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden opacity-25">
       <svg viewBox="0 0 420 420" class="absolute -top-24 -right-24 w-[420px] h-[420px]" fill="none">
         <g class="magic-ring-outer" stroke="var(--slime-color)" stroke-width="1.2" stroke-opacity="0.55">
           <circle cx="210" cy="210" r="180" stroke-dasharray="10 10"></circle>
