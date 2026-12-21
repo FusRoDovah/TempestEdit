@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+**New**
+
+- Settings → Appearance: the look “Tempest theme” uses the colours and fonts of the theme that all Tempest apps share.
+  It can follow the global theme or use one of its own, and changes made in another Tempest app apply at once.
+  TempestHome is not needed: the themes and their fonts are built in, and nothing is loaded from the internet.
+  The classic look stays as it was and is still the default
+
 ## 1.2.0
 
 **New**
