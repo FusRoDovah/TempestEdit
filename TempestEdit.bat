@@ -1,12 +1,12 @@
 @echo off
 rem Starts TempestEdit from source. The first start installs the dependencies.
 cd /d "%~dp0"
-if not exist ".venv\.ready8" (
+if not exist ".venv\.ready9" (
     echo Installing dependencies, this takes a few minutes...
     if not exist ".venv\Scripts\python.exe" py -3 -m venv .venv || goto failed
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto failed
     ".venv\Scripts\python.exe" tools\fetch_tools.py || goto failed
-    echo ok> ".venv\.ready8"
+    echo ok> ".venv\.ready9"
 )
 start "" ".venv\Scripts\pythonw.exe" -m tempestedit
 exit /b 0
