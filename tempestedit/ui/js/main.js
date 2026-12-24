@@ -48,7 +48,7 @@ function drawNavigation() {
     'data-page': section.id,
     'aria-current': section.id === current ? 'page' : null,
     onclick: () => open(section.id),
-    class: 'flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full text-left transition-colors duration-state-change '
+    class: 'flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-pill text-left transition-colors duration-state-change '
       + (section.id === current ? 'bg-dark-secondary-container text-dark-on-secondary-container'
         : 'hover:bg-dark-surface-container hover:text-dark-on-surface '
           + (!PAGES[section.id] ? 'text-dark-outline' : 'text-dark-on-surface-variant')),

@@ -43,19 +43,23 @@ const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 
 const colorVariables = Object.fromEntries(Object.entries(COLORS).map(([name, hex]) => [`--c-${name}`, channels(hex)]));
 const colorTokens = Object.fromEntries(Object.keys(COLORS).map((name) => [name, `rgb(var(--c-${name}) / <alpha-value>)`]));
 
+// Corners and border width are variables for the same reason; round things (rounded-full) always stay round.
+// "pill" is for buttons and tabs: round ends in the Classic look, the theme's corners in a Tempest theme.
+const RADII = { sm: '6px', DEFAULT: '8px', md: '12px', lg: '16px', xl: '20px', check: '8px', pill: '9999px' };
+const radiusName = (name) => `--radius${name === 'DEFAULT' ? '' : `-${name}`}`;
+const shapeVariables = {
+  ...Object.fromEntries(Object.entries(RADII).map(([name, px]) => [radiusName(name), px])),
+  '--border-width': '1px',
+};
+const radiusTokens = Object.fromEntries(Object.keys(RADII).map((name) => [name, `var(${radiusName(name)})`]));
+
 module.exports = {
   content: ['../../tempestedit/ui/*.html', '../../tempestedit/ui/js/**/*.js'],
   theme: {
     extend: {
       colors: colorTokens,
-      borderRadius: {
-        'sm': '6px',
-        'DEFAULT': '8px',
-        'md': '12px',
-        'lg': '16px',
-        'xl': '20px',
-        'full': '9999px',
-      },
+      borderRadius: { ...radiusTokens, full: '9999px' },
+      borderWidth: { DEFAULT: 'var(--border-width)' },
       spacing: {
         'gutter-xs': '4px',
         'gutter-sm': '8px',
@@ -103,5 +107,5 @@ module.exports = {
       },
     },
   },
-  plugins: [require('@tailwindcss/forms'), ({ addBase }) => addBase({ ':root': colorVariables })],
+  plugins: [require('@tailwindcss/forms'), ({ addBase }) => addBase({ ':root': { ...colorVariables, ...shapeVariables } })],
 };

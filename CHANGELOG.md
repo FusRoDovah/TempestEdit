@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**New**
+
+- Tempest theme: corners and border widths follow the theme too, also on buttons and fields, and so do the scroll bars and
+  the marks shown while dragging. The Classic look stays as it was
+
 ## 1.5.0
 
 **New**
