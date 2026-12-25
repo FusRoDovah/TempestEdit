@@ -1,13 +1,14 @@
-// Image Tools. Edit and On Top: one set of options for all added images, with a real preview of the result.
+// Image Tools. Edit: one set of options for all added images, with a real preview of the result.
 // The other tabs are in image_more.js.
 
 import { call, request, started } from '../api.js';
 import { brushTool } from '../brush.js';
 import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
-import { colorField, cropTool, defaults, editGroups, moreGroup, slider, tabs } from '../edits.js';
-import { effectGroups, keeper } from '../effects.js';
+import { colorField, colourTile, cropTile, cropTool, defaults, sizeTile, slider, tabs } from '../edits.js';
+import { CANVAS, canvas, effectTiles, keeper, LIGHT, light } from '../effects.js';
 import { engineCard } from '../engine.js';
-import { layerPanel, layerTool } from '../overlay.js';
+import { isLayers, layerTiles, layerTool, tileOf } from '../overlay.js';
+import { tilePanel } from '../panel.js';
 import { browseFiles, browseFolder, listen, removeFiles, state } from '../state.js';
 import { combine, details, split } from './image_more.js';
 
@@ -23,11 +24,13 @@ const hint = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-varian
 let options = null; // kept while the program runs, so switching pages loses nothing
 let selected = null;
 let tab = 'edit';
-const TABS = [['edit', 'Edit & Convert'], ['layers', 'Add or Remove Things'], ['combine', 'Combine & Collage'], ['split', 'Split'], ['info', 'Metadata & Colours']];
+let tile = 'format'; // the topic of the options
+const TABS = [['edit', 'Edit'], ['combine', 'Combine & Collage'], ['split', 'Split'], ['info', 'Metadata & Colours']];
 const VIEWS = { combine, split, info: details };
 
-export function show(root, section, open, wanted) {
+export function show(root, section, open, wanted, topic) {
   if (wanted) tab = wanted;
+  if (topic) tile = topic;
   options ??= { ...state.defaults[OPERATION], ...defaults(), format: state.settings.image_format, quality: state.settings.image_quality,
     metadata: state.settings.keep_metadata, palette: false, background: '#ffffff', layers: [] };
 
@@ -68,7 +71,10 @@ export function show(root, section, open, wanted) {
 
   const layers = { still: true, layers: options.layers, selected: options.layers.length - 1, frames: 1, selection: () => null };
   const handles = layerTool(picture, layers, (redraw) => {
-    if (redraw) drawOptions();
+    if (redraw) {
+      tile = tileOf(layers.layers[layers.selected]);
+      drawOptions();
+    }
     touched();
   });
   const protect = keeper(() => options, () => brush, (final) => {
@@ -87,7 +93,7 @@ export function show(root, section, open, wanted) {
   layers.brush = brush;
   const engine = engineCard('lama', 'Removing objects needs an AI model', 'Until it is there, the preview only continues the colours around the object.',
     () => options.layers.some((layer) => layer.method === 'remove'), () => preview());
-  const arranging = () => tab === 'layers'; // shows the picture without borders, so that the handles fit
+  const arranging = () => tab === 'edit' && isLayers(tile); // shows the picture without borders, so that the handles fit
 
   // Preview -------------------------------------------------------------
 
@@ -127,9 +133,9 @@ export function show(root, section, open, wanted) {
           original = { ...loaded, path };
           if (alive) drawOptions();
         }
-        const mode = tab;
+        const mode = arranging();
         const tried = await (arranging() ? call('image_stage', path, wanted) : call('trial', OPERATION, path, wanted));
-        if (selected === path && !again && mode === tab) { result = tried; problem = ''; brush.settled(); }
+        if (selected === path && !again && mode === arranging()) { result = tried; problem = ''; brush.settled(); }
       } catch (error) {
         if (selected === path && !again) { result = null; problem = error.message; }
       }
@@ -163,30 +169,42 @@ export function show(root, section, open, wanted) {
     touched();
   }
 
+  const base = { ...state.defaults[OPERATION], ...defaults() };
+  const format = () => [[
+    labelled('Save as', select(FORMATS, options.format, (value) => set('format', value, true))),
+    LOSSY.includes(options.format) && slider('Quality', options, 'quality', [10, 100], set),
+    options.format === 'png' && checkbox('Reduce to 256 colours (much smaller)', options.palette, (value) => set('palette', value)),
+    ['jpg', 'bmp'].includes(options.format) && colorField('Colour behind transparent areas', options, 'background', set),
+    options.format === 'ico' && hint('All usual sizes up to 256 pixels in one file. Transparent borders make the picture square.'),
+    options.format === 'heic' && hint('Many programs outside of phones cannot open HEIC. JPG or WebP are safer for sharing.'),
+    options.format === 'jxl' && hint('Only few programs can open JPEG XL so far. A quality of 100% is without any loss.'),
+    original?.format === 'svg' && hint('This is a drawing without fixed pixels. It stays sharp in every size you choose.'),
+    RAW.includes(original?.format) && hint('RAW photo, developed with the white balance of the camera.'),
+    checkbox('Keep metadata (camera, date, location)', options.metadata, (value) => set('metadata', value))]];
+
+  /** Another topic of options. */
+  function turnTo(name) {
+    const before = arranging();
+    tile = name;
+    protect.active = false;
+    if (crop.active) crop.toggle(false);
+    side = 'result';
+    drawOptions();
+    if (before !== arranging()) { result = null; preview(); }
+    drawPreview();
+  }
+
   function drawOptions() {
     engine.draw();
     const count = images().length;
-    if (arranging()) {
-      panel.replaceChildren(...[...layerPanel(layers, (redraw) => { if (redraw) drawOptions(); touched(); }),
-        options.layers.length > 0 && count > 1 && hint('All added images get the same. Positions and sizes fit to every image.'),
-        hint('Format, size and everything else are under Edit & Convert.'),
-        actions(button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true))].filter(Boolean));
-      return;
-    }
+    const { effects, background, frame } = effectTiles(options, set, protect);
+    const name = FORMATS.find(([key]) => key === options.format)[1].split(' (')[0];
     panel.replaceChildren(...[
-      labelled('Save as', select(FORMATS, options.format, (value) => set('format', value, true))),
-      LOSSY.includes(options.format) && slider('Quality', options, 'quality', [10, 100], set),
-      options.format === 'png' && checkbox('Reduce to 256 colours (much smaller)', options.palette, (value) => set('palette', value)),
-      ['jpg', 'bmp'].includes(options.format) && colorField('Colour behind transparent areas', options, 'background', set),
-      options.format === 'ico' && hint('All usual sizes up to 256 pixels in one file. Transparent borders make the picture square.'),
-      options.format === 'heic' && hint('Many programs outside of phones cannot open HEIC. JPG or WebP are safer for sharing.'),
-      options.format === 'jxl' && hint('Only few programs can open JPEG XL so far. A quality of 100% is without any loss.'),
-      original?.format === 'svg' && hint('This is a drawing without fixed pixels. It stays sharp in every size you choose below.'),
-      RAW.includes(original?.format) && hint('RAW photo, developed with the white balance of the camera.'),
-      ...editGroups(options, set, crop),
-      moreGroup('More Effects', effectGroups(options, set, state.defaults[OPERATION], protect).flat()),
-      checkbox('Keep metadata (camera, date, location)', options.metadata, (value) => set('metadata', value)),
-      actions(button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true)),
+      tilePanel([{ id: 'format', icon: 'transform', name: 'Format', content: format }, sizeTile(options, set, canvas(options, set), CANVAS), cropTile(options, set, crop),
+        colourTile(options, set, light(options, set), LIGHT), effects, background, frame,
+        ...layerTiles(layers, (redraw) => { if (redraw) drawOptions(); touched(); })], { options, base, set, tile, show: turnTo }),
+      arranging() && options.layers.length > 0 && count > 1 && hint('All added images get the same. Positions and sizes fit to every image.'),
+      actions(button(`${count === 1 ? 'Save Image' : `Save ${count} Images`} as ${name}`, start, true)),
     ].filter(Boolean));
   }
 

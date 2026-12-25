@@ -26,8 +26,8 @@ export function presetList() {
   let presets = [];
 
   async function use(preset) {
-    const started = await request('preset_run', preset.id, state.files.map((file) => file.path));
-    if (started !== undefined) started(plural(started, 'file'));
+    const count = await request('preset_run', preset.id, state.files.map((file) => file.path));
+    if (count !== undefined) started(plural(count, 'file'));
   }
 
   function draw() {

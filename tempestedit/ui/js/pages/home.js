@@ -34,8 +34,8 @@ function offers(open) {
         h('div', { class: 'w-40 shrink-0 min-w-0' },
           h('span', { class: 'font-title text-title-md block' }, plural(files.length, name)),
           h('span', { class: 'caption block truncate', title: files[0].path }, files.length > 1 ? `${files[0].name}, …` : files[0].name)),
-        h('div', { class: 'flex-1 flex flex-wrap gap-gutter-sm' }, possible.map(([title, symbol, section, part, group]) =>
-          h('button', { type: 'button', class: 'btn', onclick: () => open(section, part, group) }, icon(symbol, 'text-title-md status-accent-text'), title))));
+        h('div', { class: 'flex-1 flex flex-wrap gap-gutter-sm' }, possible.map(([title, symbol, section, part, topic]) =>
+          h('button', { type: 'button', class: 'btn', onclick: () => open(section, part, topic) }, icon(symbol, 'text-title-md status-accent-text'), title))));
     }));
 }
 
@@ -64,9 +64,9 @@ function tools(open) {
   const wanted = (section, title, text) => (words.length ? matches(title, text, section.title)
     : shelf === 'popular' ? POPULAR.includes(title) : shelf === section.id);
   for (const section of SECTIONS) {
-    for (const [title, text, name, part, group] of section.tools ?? []) {
+    for (const [title, text, name, part, topic] of section.tools ?? []) {
       if (wanted(section, title, text)) {
-        cards.push(h('button', { type: 'button', onclick: () => open(section.id, part, group), class: 'card p-gutter-md hover:!border-status-downloading/60 transition-colors duration-state-change flex items-start gap-gutter-md text-left' },
+        cards.push(h('button', { type: 'button', onclick: () => open(section.id, part, topic), class: 'card p-gutter-md hover:!border-status-downloading/60 transition-colors duration-state-change flex items-start gap-gutter-md text-left' },
           icon(name, 'text-headline-lg status-accent-text'),
           h('span', { class: 'min-w-0' }, h('span', { class: 'font-title text-title-md text-dark-on-surface block' }, title),
             h('span', { class: 'text-body-sm text-dark-on-surface-variant' }, text))));

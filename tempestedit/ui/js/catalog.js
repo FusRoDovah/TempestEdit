@@ -1,7 +1,6 @@
 // The navigation and everything the search on the start page can find.
 // Sections without tools are shown as planned. `label` is the short name in the navigation, `area` its heading there.
-// A tool is [title, text, icon, part of the page, group of options]. The group (or a list of them) is unfolded and all others are folded;
-// '' folds them all, because what is needed is above them.
+// A tool is [title, text, icon, part of the page, topic of options (see panel.js)].
 
 export const SECTIONS = [
   { id: 'home', title: 'Home', icon: 'apps' },
@@ -9,15 +8,15 @@ export const SECTIONS = [
     ['Convert Any File', 'Shows every format that is possible', 'transform'],
   ] },
   { id: 'image', title: 'Image Tools', label: 'Images', area: 'Tools', icon: 'image', tools: [
-    ['Resize Image', 'Exact pixels, percent or maximum size', 'photo_size_select_large', 'edit', 'Size'],
-    ['Convert Image', 'PNG, JPG, WebP, AVIF, HEIC, JPEG XL, TIFF, ICO', 'transform', 'edit', ''],
-    ['Open RAW, HEIC & SVG', 'Photos of cameras and iPhones, and drawings', 'image', 'edit', ''],
-    ['Crop & Rotate Image', 'Free or fixed shape, flip and turn', 'crop', 'edit', 'Crop & Rotate'],
-    ['Compress Image', 'Quality, colours and metadata', 'compress', 'edit', ''],
-    ['Remove Image Background', 'Transparent or another colour', 'layers', 'edit', ['More Effects', 'Remove Background']],
-    ['Image Effects', 'Filters, art, distortion, frames, captions', 'auto_fix_high', 'edit', 'More Effects'],
-    ['Watermark & Text on Image', 'Logos, texts and pictures on top, or hide areas', 'branding_watermark', 'layers'],
-    ['Remove Object from Image', 'Paint over it, and AI fills in what is behind', 'brush', 'layers'],
+    ['Resize Image', 'Exact pixels, percent or maximum size', 'photo_size_select_large', 'edit', 'size'],
+    ['Convert Image', 'PNG, JPG, WebP, AVIF, HEIC, JPEG XL, TIFF, ICO', 'transform', 'edit', 'format'],
+    ['Open RAW, HEIC & SVG', 'Photos of cameras and iPhones, and drawings', 'image', 'edit', 'format'],
+    ['Crop & Rotate Image', 'Free or fixed shape, flip and turn', 'crop', 'edit', 'crop'],
+    ['Compress Image', 'Quality, colours and metadata', 'compress', 'edit', 'format'],
+    ['Remove Image Background', 'Transparent or another colour', 'layers', 'edit', 'background'],
+    ['Image Effects', 'Filters, art, distortion, frames, captions', 'auto_fix_high', 'edit', 'effects'],
+    ['Watermark & Text on Image', 'Logos, texts and pictures on top, or hide areas', 'branding_watermark', 'edit', 'text'],
+    ['Remove Object from Image', 'Paint over it, and AI fills in what is behind', 'brush', 'edit', 'hide'],
     ['Photo Collage', 'Arranges pictures without cutting them', 'apps', 'combine'],
     ['Combine Images', 'Side by side, below each other or as a grid', 'view_column', 'combine'],
     ['Split Image', 'Into equal parts or tiles of a fixed size', 'content_cut', 'split'],
@@ -27,21 +26,21 @@ export const SECTIONS = [
   { id: 'gif', title: 'GIF & Animation', area: 'Tools', icon: 'gif_box', tools: [
     ['GIF Maker', 'From images, videos or other animations', 'animated_images'],
     ['GIF Editor', 'Order, duration and look of every frame', 'gif_box'],
-    ['Reverse GIF', 'Backwards, there and back, shuffle, repeat', 'swap_horiz', 'time'],
-    ['Cut & Speed Up GIF', 'Range, speed, total length, loops', 'content_cut', 'time'],
-    ['GIF Optimizer', 'Colours, lossy compression, fewer frames', 'compress', 'save', ''],
-    ['Text & Images on GIF', 'Captions, counters, watermarks, moving text', 'text_fields', 'layers'],
+    ['Reverse GIF', 'Backwards, there and back, shuffle, repeat', 'swap_horiz', 'speed'],
+    ['Cut & Speed Up GIF', 'Range, speed, total length, loops', 'content_cut', 'speed'],
+    ['GIF Optimizer', 'Colours, lossy compression, fewer frames', 'compress', 'format'],
+    ['Text & Images on GIF', 'Captions, counters, watermarks, moving text', 'text_fields', 'text'],
     ['GIF Effects', 'Filters, pixel art, distortion, frames, reflection', 'auto_fix_high', 'effects'],
-    ['Remove GIF Background', 'Transparent or another colour', 'layers', 'picture', 'Remove Background'],
-    ['Remove Object from GIF', 'Paint over it, and AI fills in what is behind', 'brush', 'layers'],
-    ['Censor GIF', 'Blur, pixelate, cover or erase an area', 'visibility_off', 'layers'],
+    ['Remove GIF Background', 'Transparent or another colour', 'layers', 'background'],
+    ['Remove Object from GIF', 'Paint over it, and AI fills in what is behind', 'brush', 'hide'],
+    ['Censor GIF', 'Blur, pixelate, cover or erase an area', 'visibility_off', 'hide'],
     ['Animate Image', 'Wave, zoom, spin, shake, glitch and more', 'animated_images'],
     ['Combine GIFs', 'Side by side, below each other or as a grid', 'view_column'],
     ['Sprite Sheets', 'Cut sheets into frames, or make them', 'apps'],
     ['GIF Analyzer & Repair', 'Frames, colours, structure, damaged files', 'info'],
     ['Video to GIF', 'Choose a part, size and frame rate', 'movie'],
-    ['Convert Animation', 'GIF, WebP, APNG, AVIF, MP4, WebM, MOV', 'transform', 'save', ''],
-    ['Extract Frames', 'PNG, JPG, WebP, AVIF, GIF or BMP', 'folder_zip', 'save', ''],
+    ['Convert Animation', 'GIF, WebP, APNG, AVIF, MP4, WebM, MOV', 'transform', 'format'],
+    ['Extract Frames', 'PNG, JPG, WebP, AVIF, GIF or BMP', 'folder_zip', 'format'],
   ] },
   { id: 'pdf', title: 'PDF Tools', label: 'PDF', area: 'Tools', icon: 'picture_as_pdf', tools: [
     ['Merge & Organize PDF', 'Order, turn, delete and combine pages', 'picture_as_pdf', 'organize'],
@@ -62,17 +61,17 @@ export const SECTIONS = [
   ] },
   { id: 'video', title: 'Video Tools', label: 'Video', area: 'Tools', icon: 'movie', tools: [
     ['Cut & Join Video', 'Trim, split, reorder and merge', 'content_cut'],
-    ['Convert Video', 'MP4, MKV, WebM, MOV, AVI and more', 'transform', 'edit', ''],
-    ['Compress Video', 'By quality or to a file size', 'compress', 'edit', ''],
-    ['Edit Video', 'Crop, turn, speed, text, watermark', 'movie', 'edit', 'Crop & Rotate'],
-    ['Subtitles', 'Add, take out, convert, move in time', 'subtitles', 'edit', 'Subtitles'],
+    ['Convert Video', 'MP4, MKV, WebM, MOV, AVI and more', 'transform', 'edit', 'format'],
+    ['Compress Video', 'By quality or to a file size', 'compress', 'edit', 'format'],
+    ['Edit Video', 'Crop, turn, speed, text, watermark', 'movie', 'edit', 'crop'],
+    ['Subtitles', 'Add, take out, convert, move in time', 'subtitles', 'edit', 'subtitles'],
   ] },
   { id: 'audio', title: 'Audio Tools', label: 'Audio', area: 'Tools', icon: 'music_note', tools: [
-    ['Convert Audio', 'MP3, M4A, OGG, Opus, FLAC, WAV and more', 'transform', 'edit', ''],
-    ['Extract Audio from Video', 'With or without conversion', 'music_note', 'edit', ''],
+    ['Convert Audio', 'MP3, M4A, OGG, Opus, FLAC, WAV and more', 'transform', 'edit', 'format'],
+    ['Extract Audio from Video', 'With or without conversion', 'music_note', 'edit', 'format'],
     ['Cut & Join Audio', 'Trim, split, reorder and merge', 'content_cut'],
-    ['Improve Audio', 'Loudness, noise, bass, pauses', 'graphic_eq', 'edit', 'Volume & Sound'],
-    ['Audio Tags', 'Title, artist, album, cover', 'sell', 'edit', 'Tags & Cover'],
+    ['Improve Audio', 'Loudness, noise, bass, pauses', 'graphic_eq', 'edit', 'sound'],
+    ['Audio Tags', 'Title, artist, album, cover', 'sell', 'edit', 'tags'],
   ] },
   { id: 'document', title: 'Document Tools', label: 'Documents', area: 'Tools', icon: 'description', tools: [
     ['Document to PDF', 'Word, Excel, PowerPoint, HTML, Markdown, CSV', 'picture_as_pdf', 'convert'],
@@ -114,17 +113,17 @@ export const POPULAR = ['Convert Any File', 'Compress Image', 'Resize Image', 'M
 const CONVERT = (kind) => ['Convert', 'transform', 'convert', kind];
 /**
  * What the start page offers for the added files, by kind: [name, icon, actions].
- * An action is [title, icon, section, part, group of options]; the last three are like in a tool.
+ * An action is [title, icon, section, part, topic of options]; the last three are like in a tool.
  */
 export const OFFERS = {
-  image: ['image', 'image', [CONVERT('image'), ['Resize', 'photo_size_select_large', 'image', 'edit', 'Size'], ['Compress', 'compress', 'image', 'edit', ''],
-    ['Crop & Rotate', 'crop', 'image', 'edit', 'Crop & Rotate'], ['Add Text or Logo', 'branding_watermark', 'image', 'layers'], ['All Image Tools', 'arrow_forward', 'image', 'edit']]],
-  animation: ['animation', 'gif_box', [CONVERT('animation'), ['Edit Frames', 'gif_box', 'gif', 'save'], ['Compress', 'compress', 'gif', 'save', ''],
-    ['Change Speed', 'schedule', 'gif', 'time'], ['Add Text', 'text_fields', 'gif', 'layers']]],
-  video: ['video', 'movie', [CONVERT('video'), ['Cut & Join', 'content_cut', 'video', 'video'], ['Compress', 'compress', 'video', 'video', ''],
-    ['Make a GIF', 'gif_box', 'gif', 'video'], ['Take Out the Sound', 'music_note', 'audio', 'video', '']]],
-  audio: ['sound file', 'music_note', [CONVERT('audio'), ['Cut & Join', 'content_cut', 'audio', 'audio'], ['Improve Sound', 'graphic_eq', 'audio', 'audio', 'Volume & Sound'],
-    ['Edit Tags', 'sell', 'audio', 'audio', 'Tags & Cover']]],
+  image: ['image', 'image', [CONVERT('image'), ['Resize', 'photo_size_select_large', 'image', 'edit', 'size'], ['Compress', 'compress', 'image', 'edit', 'format'],
+    ['Crop & Rotate', 'crop', 'image', 'edit', 'crop'], ['Add Text or Logo', 'branding_watermark', 'image', 'edit', 'text'], ['All Image Tools', 'arrow_forward', 'image', 'edit']]],
+  animation: ['animation', 'gif_box', [CONVERT('animation'), ['Edit Frames', 'gif_box', 'gif', 'format'], ['Compress', 'compress', 'gif', 'format'],
+    ['Change Speed', 'schedule', 'gif', 'speed'], ['Add Text', 'text_fields', 'gif', 'text']]],
+  video: ['video', 'movie', [CONVERT('video'), ['Cut & Join', 'content_cut', 'video', 'video'], ['Compress', 'compress', 'video', 'video', 'format'],
+    ['Make a GIF', 'gif_box', 'gif', 'video'], ['Take Out the Sound', 'music_note', 'audio', 'video', 'format']]],
+  audio: ['sound file', 'music_note', [CONVERT('audio'), ['Cut & Join', 'content_cut', 'audio', 'audio'], ['Improve Sound', 'graphic_eq', 'audio', 'audio', 'sound'],
+    ['Edit Tags', 'sell', 'audio', 'audio', 'tags']]],
   pdf: ['PDF', 'picture_as_pdf', [CONVERT('pdf'), ['Merge & Organize', 'picture_as_pdf', 'pdf', 'organize'], ['Compress', 'compress', 'pdf', 'compress'],
     ['Edit & Sign', 'edit_note', 'pdf', 'edit'], ['Split', 'content_cut', 'pdf', 'split'], ['All PDF Tools', 'arrow_forward', 'pdf', 'organize']]],
   document: ['document', 'description', [CONVERT('document'), ['Merge', 'note_add', 'document', 'merge'], ['Split', 'content_cut', 'document', 'split'],

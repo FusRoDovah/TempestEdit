@@ -1,24 +1,28 @@
 // The editor that Video Tools and Audio Tools share: choose files, cut them, see a sample, save.
 //
-// A tool is { title, subtitle, icon, operation, picture, accepts(file), fresh(), panel(context) }.
+// A tool is { title, subtitle, icon, operation, picture, accepts(file), fresh(), tiles(context), format(options) }.
+// tiles() returns the topics of the options (see panel.js), format() the name of the format for the button.
 // Its state stays while the program runs, so switching pages loses nothing.
 
 import { call, request, started, toast } from '../api.js';
 import { arrange } from '../arrange.js';
 import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
 import { cropTool, tabs } from '../edits.js';
+import { tilePanel } from '../panel.js';
 import { browseFiles, listen, state } from '../state.js';
 import { clock, parseClock, Timeline } from '../timeline.js';
 
 export function avPage(tool) {
   let line = null; // the Timeline that is being edited
   let options = tool.fresh();
+  let tile = 'format'; // the topic of the options
   const stills = new Map();
 
   const usable = () => state.files.filter(tool.accepts);
 
   /** wanted: the kind of file to work on, or 'edit' for any. If there is only one, it is opened at once. */
-  function show(root, _section, _open, wanted) {
+  function show(root, _section, _open, wanted, topic) {
+    if (topic) tile = topic;
     let leave = () => {};
     let here = true;
     const go = (view) => {
@@ -407,7 +411,7 @@ export function avPage(tool) {
 
     // Options -----------------------------------------------------------
 
-    const panel = h('div', { class: 'card lg:col-span-4 p-gutter-lg flex flex-col gap-gutter-md' });
+    const panel = h('div', { class: 'card lg:col-span-5 xl:col-span-4 p-gutter-lg flex flex-col gap-gutter-md' });
 
     function set(key, value, redraw = false) {
       options[key] = value;
@@ -420,9 +424,14 @@ export function avPage(tool) {
       const others = usable().length;
       const scrolled = document.getElementById('main').scrollTop;
       panel.replaceChildren(...[
-        ...tool.panel({ options, set, crop, facts: line.clips[line.items[0].clip].facts }),
+        tilePanel(tool.tiles({ options, set, crop, facts: line.clips[line.items[0].clip].facts }), { options, base: tool.fresh(), set, tile,
+          show: (name) => {
+            tile = name;
+            if (crop?.active) crop.toggle(false);
+            drawPanel();
+          } }),
         line.items.length > 1 && checkbox(`Save the ${line.items.length} parts as separate files`, options.separate, (value) => set('separate', value, true)),
-        actions(h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, options.separate && line.items.length > 1 ? `Save ${line.items.length} Files` : 'Save'),
+        actions(h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, options.separate && line.items.length > 1 ? `Save ${line.items.length} Files` : tool.format(options) ? `Save as ${tool.format(options)}` : 'Save'),
         others > 1 && h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side for the whole files, without your cuts', onclick: saveAll }, `Same for All ${others} Files`)),
       ].filter(Boolean));
       document.getElementById('main').scrollTop = scrolled;
@@ -468,7 +477,7 @@ export function avPage(tool) {
     root.append(
       heading(line.clips.length > 1 ? plural(line.clips.length, 'file') : line.clips[0].name, line.clips.length > 1 ? clock(line.length) : about, button('Add Files', browseFiles), button('Close', close)),
       h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
-        h('div', { class: 'lg:col-span-8 flex flex-col gap-gutter-md min-w-0' },
+        h('div', { class: 'lg:col-span-7 xl:col-span-8 flex flex-col gap-gutter-md min-w-0' },
           h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
             h('div', { class: 'flex items-center justify-between gap-gutter-md' }, viewTabs, facts),
             h('div', { class: `relative ${tool.picture ? 'h-[400px]' : 'h-[180px]'} rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden` },

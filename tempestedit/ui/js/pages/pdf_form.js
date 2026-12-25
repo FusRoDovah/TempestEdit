@@ -2,7 +2,8 @@
 
 import { call, request, started, toast } from '../api.js';
 import { button, checkbox, h, icon, labelled, plural, select, size } from '../dom.js';
-import { group, tabs } from '../edits.js';
+import { tabs } from '../edits.js';
+import { fold } from '../panel.js';
 import { about, withFile } from './pdf_files.js';
 import { pageView, place, plainPage } from './pdf_view.js';
 
@@ -208,12 +209,12 @@ export const read = (root, page) => withFile(root, page, (file, info) => {
           fact('File', size(file.size)), fact('Pages', String(info.pages.length)), fact('Page size', sizes.length > 3 ? `${sizes.length} different sizes` : sizes.join(', ')), fact('PDF version', facts.version),
           fact('Created', facts.creationdate), fact('Changed', facts.moddate), fact('Created with', facts.creator), fact('Written by', facts.producer),
           fact('Protection', facts.protection), fact('Not allowed', facts.forbidden.join(', ')), fact('Digital signature', info.signed && 'yes, not checked'), fact('Comments', facts.comments ? String(facts.comments) : ''), fact('Scripts', facts.scripts && 'contains JavaScript')),
-        facts.fonts.length > 0 && group(`Fonts (${facts.fonts.length})`, false, h('div', { class: 'flex flex-col gap-gutter-xs' }, facts.fonts.map(([name, inside]) => fact(name, inside ? 'embedded' : 'not embedded')))),
-        facts.attachments.length > 0 && group(`Attached Files (${facts.attachments.length})`, false, h('div', { class: 'flex flex-col gap-gutter-xs' }, facts.attachments.map(([name, bytes]) => fact(name, size(bytes)))),
+        facts.fonts.length > 0 && fold('fonts', `Fonts (${facts.fonts.length})`, h('div', { class: 'flex flex-col gap-gutter-xs' }, facts.fonts.map(([name, inside]) => fact(name, inside ? 'embedded' : 'not embedded')))),
+        facts.attachments.length > 0 && fold('attachments', `Attached Files (${facts.attachments.length})`, h('div', { class: 'flex flex-col gap-gutter-xs' }, facts.attachments.map(([name, bytes]) => fact(name, size(bytes)))),
           info.access === 'open' && button('Save Attached Files', async () => {
             if (await request('submit', 'pdf.export', [file.path], { format: 'files' }) !== undefined) started('the document');
           })),
-        info.access === 'open' && group('Change Metadata', false, ...FIELDS.map(([key, text]) => labelled(text, h('input', { type: 'text', class: 'field', maxlength: 5000, value: typed[key], oninput: (event) => { typed[key] = event.target.value; } }))),
+        info.access === 'open' && fold('metadata', 'Change Metadata', ...FIELDS.map(([key, text]) => labelled(text, h('input', { type: 'text', class: 'field', maxlength: 5000, value: typed[key], oninput: (event) => { typed[key] = event.target.value; } }))),
           h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: () => save('edit') }, 'Save Metadata'), button('Remove All Metadata', () => save('remove')),
           note('Both create a new file. Removing also deletes program names, dates and hidden descriptions of pictures.')),
       ]),

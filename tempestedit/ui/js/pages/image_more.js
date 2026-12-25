@@ -289,7 +289,7 @@ export function details(root, files) {
         found.place && button('Remove Only the Location', () => save('place')),
         button('Remove All Metadata', () => save('remove')),
         note('The picture itself is not saved again, so it loses no quality. Colour profiles stay, because colours would change without them.'),
-      ] : [note(`The metadata of ${found.format.toUpperCase()} files can only be read here. To remove them, save the image under Edit & Convert without “Keep metadata”.`)]),
+      ] : [note(`The metadata of ${found.format.toUpperCase()} files can only be read here. To remove them, save the image under Edit without “Keep metadata”.`)]),
       others.length > 1 && button(`Remove All Metadata From ${others.length} Images`, () => save('remove', others)),
     ].filter(Boolean));
   }

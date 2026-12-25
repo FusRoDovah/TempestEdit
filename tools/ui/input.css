@@ -46,6 +46,13 @@ details[open] > summary .chevron { transform: rotate(180deg); }
   .tab:hover { @apply text-dark-on-surface border-dark-outline; }
   /* Not as bright as .btn-primary: there is one main action on a page, and a chosen tab is none. */
   .tab[aria-pressed="true"] { @apply bg-dark-secondary-container border-status-downloading/60 text-dark-on-secondary-container; }
+  /* One button for each topic of options, see js/panel.js */
+  .tiles { @apply grid gap-gutter-xs; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); }
+  .tile { @apply relative flex flex-col items-center justify-center gap-0.5 min-h-[58px] px-0.5 py-gutter-xs rounded-lg border border-transparent bg-dark-surface-container-low font-body text-label-sm text-center text-dark-on-surface-variant transition-colors duration-state-change; }
+  @media (max-height: 760px) { .tile { min-height: 46px; padding-block: 2px; } }
+  .tile:hover { @apply text-dark-on-surface bg-dark-surface-container-high; }
+  .tile[aria-pressed="true"] { @apply bg-dark-secondary-container border-status-downloading/60 text-dark-on-secondary-container; }
+  .dot { @apply w-2 h-2 rounded-full bg-status-downloading; }
   /* For panels with p-gutter-lg: a foot that stays in sight */
   .actions { @apply sticky bottom-0 z-10 -mx-gutter-lg -mb-gutter-lg px-gutter-lg py-gutter-md flex flex-col gap-gutter-sm rounded-b-xl border-t border-dark-outline-variant/40 bg-dark-surface-container; }
   .actions .btn { @apply w-full; }

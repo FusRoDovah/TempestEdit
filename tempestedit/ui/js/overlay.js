@@ -24,13 +24,26 @@ function title(layer) {
   return `${METHODS.find(([key]) => key === layer.method)[1]} ${layer.kind === 'paint' ? 'what is painted' : 'area'}`;
 }
 
+const TEXTS = ['text', 'image'];
+const COVERS = ['area', 'paint'];
+/** Whether this topic arranges layers on the picture, and the topic that a layer belongs to. */
+export const isLayers = (tile) => ['text', 'hide'].includes(tile);
+export const tileOf = (layer) => (COVERS.includes(layer?.kind) ? 'hide' : 'text');
+
+/** The two topics about layers, see panel.js. */
+export const layerTiles = (model, changed) => [
+  { id: 'text', icon: 'text_fields', name: 'Text & Logo', changed: () => model.layers.some((layer) => TEXTS.includes(layer.kind)), content: () => layerPanel(model, changed, TEXTS) },
+  { id: 'hide', icon: 'visibility_off', name: 'Hide', title: 'Hide or Remove Something', changed: () => model.layers.some((layer) => COVERS.includes(layer.kind)), content: () => layerPanel(model, changed, COVERS) },
+];
+
 /**
- * The list of layers and the controls of the selected one.
+ * The list of layers of these kinds and the controls of the selected one: [the main ones, the others].
  * model: { layers, selected, frames, selection() -> [first, last] or null }; changed(redraw) after every change.
  * A still image has model.still, and no controls for time. model.brush is the tool for painted areas.
  */
-export function layerPanel(model, changed) {
+function layerPanel(model, changed, kinds) {
   const { layers } = model;
+  if (!kinds.includes(layers[model.selected]?.kind)) model.selected = layers.findLastIndex((layer) => kinds.includes(layer.kind));
   const current = layers[model.selected];
   const add = (layer) => {
     layers.push(structuredClone(layer));
@@ -64,44 +77,47 @@ export function layerPanel(model, changed) {
       [current.first, current.last] = model.selection();
       changed(true);
     })] : [];
-  const free = () => [slider('Size', current, 'size', current.kind === 'text' ? [2, 100] : [1, 200], set),
-    slider('Angle', current, 'angle', [-180, 180], set, '°'), slider('Opacity', current, 'opacity', [1, 100], set)];
+  const size = () => slider('Size', current, 'size', current.kind === 'text' ? [2, 100] : [1, 200], set);
+  const free = () => [slider('Angle', current, 'angle', [-180, 180], set, '°'), slider('Opacity', current, 'opacity', [1, 100], set)];
   const controls = {
-    text: () => [
+    text: () => [[
       labelled('Text', h('textarea', { class: 'field', rows: 2, maxlength: 500, 'aria-label': 'Layer text', value: current.text, oninput: (event) => set('text', event.target.value) })),
-      !model.still && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'These are replaced: {seconds} {time} {left} {frame} {frames}'),
-      fontField(current, 'font', set),
-      !model.still && labelled('Movement', select(MOVES, current.move, (value) => set('move', value))),
-      ...free(),
+      size(),
       colorField('Colour', current, 'color', set),
+      fontField(current, 'font', set),
+      !model.still && labelled('Movement', select(MOVES, current.move, (value) => set('move', value)))], [
+      !model.still && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'These are replaced in the text: {seconds} {time} {left} {frame} {frames}'),
+      ...free(),
       slider('Outline', current, 'outline', [0, 100], set),
       colorField('Outline colour', current, 'outline_color', set),
-      maybeColor('Box behind the text', current, 'back', set, '#000000')],
-    image: () => [chooser('image', current, 'path', (key, path) => { if (path) set(key, path, true); }), ...free(),
-      !model.still && checkbox('Repeat a shorter animation', current.repeat, (value) => set('repeat', value))],
-    area: () => [current.kind === 'paint' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Paint over it in the picture, a little beyond its edges and shadows.'),
+      maybeColor('Box behind the text', current, 'back', set, '#000000')]],
+    image: () => [[chooser('image', current, 'path', (key, path) => { if (path) set(key, path, true); }), size(), ...free()],
+      [!model.still && checkbox('Repeat a shorter animation', current.repeat, (value) => set('repeat', value))]],
+    area: () => [[current.kind === 'paint' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Paint over it in the picture, a little beyond its edges and shadows.'),
       ...(current.kind === 'paint' ? model.brush.controls() : []),
       tabs(METHODS, current.method, (key) => set('method', key, true)),
       current.method === 'remove' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'The AI invents what could be behind it. It runs on this computer and needs some seconds for every picture.'),
       current.method === 'erase' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Fills the area from its surroundings. Works best on even backgrounds.'),
       ['pixelate', 'blur'].includes(current.method) && slider('Strength', current, 'strength', [1, 100], set),
-      current.method === 'solid' && colorField('Colour', current, 'color', set)],
+      current.method === 'solid' && colorField('Colour', current, 'color', set)], []],
   };
   controls.paint = controls.area;
-  return [
-    h('div', { class: 'grid grid-cols-2 gap-gutter-xs' },
-      button('Add Text', () => add({ ...TEXT, y: layers.some((layer) => layer.kind === 'text') ? 0.5 : 0.85 })),
-      !model.still && button('Add Counter', () => add({ ...TEXT, text: '{seconds} s', x: 0.85, y: 0.1, size: 10 })),
-      button('Add Image', async () => {
-        const path = await request('choose_one', 'image');
-        if (path) add({ ...IMAGE, path });
-      }),
-      button('Hide an Area', () => add(AREA)), button('Remove an Object', () => add(PAINT))),
-    layers.length ? h('div', { class: 'flex flex-col gap-gutter-xs' }, layers.map(row))
-      : h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, model.still ? 'Put texts, logos and other pictures on top, or hide parts of the picture. Everything can be moved with the mouse.'
-        : 'Put texts, counters, images or other animations on top, or hide parts of the picture. Everything can be moved with the mouse.'),
-    ...(current ? [...controls[current.kind]().flat(), ...common] : []),
-  ].filter(Boolean);
+  const adding = kinds === TEXTS ? [
+    button('Add Text', () => add({ ...TEXT, y: layers.some((layer) => layer.kind === 'text') ? 0.5 : 0.85 })),
+    button('Add Image', async () => {
+      const path = await request('choose_one', 'image');
+      if (path) add({ ...IMAGE, path });
+    }),
+    !model.still && button('Add Counter', () => add({ ...TEXT, text: '{seconds} s', x: 0.85, y: 0.1, size: 10 }))]
+    : [button('Hide an Area', () => add(AREA)), button('Remove an Object', () => add(PAINT))];
+  const rows = layers.flatMap((layer, index) => (kinds.includes(layer.kind) ? [row(layer, index)] : []));
+  const [main, more] = current ? controls[current.kind]() : [[], []];
+  return [[
+    h('div', { class: 'grid grid-cols-2 gap-gutter-xs' }, ...adding),
+    rows.length ? h('div', { class: 'flex flex-col gap-gutter-xs' }, rows)
+      : h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, kinds === TEXTS ? 'Put texts, logos or other pictures on top. Move them with the mouse.'
+        : 'Pixelate, blur or cover an area, or paint over an object to remove it.'),
+    ...main], [...more, ...common]];
 }
 
 /** Handles on top of `picture`. `layer` goes into the same positioned box. */

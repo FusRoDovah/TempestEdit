@@ -3,7 +3,6 @@
 import { call, request, toast } from './api.js';
 import { SECTIONS } from './catalog.js';
 import { h, icon } from './dom.js';
-import { focus } from './edits.js';
 import * as archive from './pages/archive.js';
 import * as audio from './pages/audio.js';
 import * as batch from './pages/batch.js';
@@ -28,18 +27,17 @@ const $ = (id) => document.getElementById(id);
 let current = null;
 let leave = () => {};
 
-/** Every page has show(root, section, open, part) and may return a function that cleans up.
-    `group` is the group of options to unfold, see catalog.js. */
-export function open(id, part, group) {
+/** Every page has show(root, section, open, part, topic) and may return a function that cleans up.
+    `topic` is the topic of options to begin with, see catalog.js. */
+export function open(id, part, topic) {
   if (id === current) return;
-  if (group !== undefined) focus(...[group].flat());
   current = id;
   leave();
   const page = $('page');
   page.replaceChildren();
   $('main').scrollTop = 0;
   const section = SECTIONS.find((entry) => entry.id === id);
-  leave = (PAGES[id] ?? planned).show(page, section, open, part) ?? (() => {});
+  leave = (PAGES[id] ?? planned).show(page, section, open, part, topic) ?? (() => {});
   drawNavigation();
 }
 

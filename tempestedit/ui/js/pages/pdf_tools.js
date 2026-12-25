@@ -2,8 +2,9 @@
 
 import { call, request, started } from '../api.js';
 import { button, change, checkbox, h, iconButton, labelled, plural, select, size } from '../dom.js';
-import { chooser, colorField, group, number, slider, tabs, unfold } from '../edits.js';
+import { chooser, colorField, number, slider, tabs } from '../edits.js';
 import { fontField } from '../effects.js';
+import { tilePanel } from '../panel.js';
 import { about, currentFile, fileList, passwordCard, passwordField, pdfs } from './pdf_files.js';
 
 // Kept while the program runs, so switching pages loses nothing.
@@ -189,8 +190,7 @@ export const convert = (root, page) => tool(root, page, {
   ].filter(Boolean),
 });
 
-unfold('Numbers & Texts');
-unfold('Watermark');
+let topic = 'numbers';
 const ROWS = [['top', 'Header'], ['bottom', 'Footer']];
 export const stamp = (root, page) => tool(root, page, {
   operation: 'pdf.stamp',
@@ -198,29 +198,32 @@ export const stamp = (root, page) => tool(root, page, {
   verb: () => 'Save',
   panel: (values, set) => {
     const texts = ROWS.flatMap(([row]) => ['left', 'center', 'right'].map((side) => `${row}_${side}`));
-    const line = ([row, name]) => h('div', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, name.toUpperCase()),
+    const line = ([row, name]) => h('div', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, name),
       h('div', { class: 'grid grid-cols-3 gap-gutter-xs' }, [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']].map(([side, hint]) =>
         h('input', { type: 'text', class: 'field', maxlength: 500, placeholder: hint, 'aria-label': `${name} ${hint}`, value: values[`${row}_${side}`], oninput: (event) => set(`${row}_${side}`, event.target.value) }))));
     const marked = values.mark !== 'none';
-    return [
-      group('Numbers & Texts', texts.some((key) => values[key]), ...ROWS.map(line),
-        note('These are replaced: {page} {pages} {title} {file} {date}'),
-        h('div', { class: 'flex flex-wrap gap-gutter-xs' }, [['Only Number', '{page}'], ['1 / 9', '{page} / {pages}'], ['Page 1 of 9', 'Page {page} of {pages}'], ['None', '']].map(([name, text]) => button(name, () => set('bottom_center', text, true)))),
-        h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('First number', values, 'start', (key, value) => set(key, value === '' ? 1 : value)),
-          labelled('Numbers as', select([['1', '1, 2, 3'], ['i', 'i, ii, iii'], ['I', 'I, II, III']], values.numbers, (value) => set('numbers', value))),
-          number('Size (pt)', values, 'size', (key, value) => { if (value >= 2) set(key, value); }), number('Distance to edge (mm)', values, 'margin', set)),
-        fontField(values, 'font', set), colorField('Colour', values, 'color', set)),
-      group('Watermark', marked,
-        tabs([['none', 'None'], ['text', 'Text'], ['image', 'Picture']], values.mark, (value) => set('mark', value, true)),
-        values.mark === 'text' && labelled('Text', h('textarea', { class: 'field', rows: 2, maxlength: 500, value: values.mark_text, oninput: (event) => set('mark_text', event.target.value) })),
-        values.mark === 'text' && fontField(values, 'mark_font', set),
-        values.mark === 'text' && colorField('Colour', values, 'mark_color', set),
-        values.mark === 'image' && chooser('image', values, 'mark_image', set),
-        ...(marked ? [slider('Width', values, 'mark_size', [5, 100], set), slider('Angle', values, 'mark_angle', [-180, 180], set, '°'), slider('Opacity', values, 'mark_opacity', [1, 100], set),
-          checkbox('Repeat over the whole page', values.mark_tile, (value) => set('mark_tile', value)),
-          checkbox('Behind the content', values.mark_below, (value) => set('mark_below', value)),
-          values.mark_below && note('Scans and pages with a background cover everything behind them.')] : [])),
-      ranges('Pages', values, set, 'All, or for example 2-'),
-    ];
+    const numbers = () => [[...ROWS.map(line),
+      h('div', { class: 'flex flex-wrap gap-gutter-xs' }, [['Only Number', '{page}'], ['1 / 9', '{page} / {pages}'], ['Page 1 of 9', 'Page {page} of {pages}'], ['None', '']].map(([name, text]) => button(name, () => set('bottom_center', text, true)))),
+      note('These are replaced: {page} {pages} {title} {file} {date}'),
+      ranges('Pages', values, set, 'All, or for example 2-')], [
+      h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('First number', values, 'start', (key, value) => set(key, value === '' ? 1 : value)),
+        labelled('Numbers as', select([['1', '1, 2, 3'], ['i', 'i, ii, iii'], ['I', 'I, II, III']], values.numbers, (value) => set('numbers', value))),
+        number('Size (pt)', values, 'size', (key, value) => { if (value >= 2) set(key, value); }), number('Distance to edge (mm)', values, 'margin', set)),
+      fontField(values, 'font', set), colorField('Colour', values, 'color', set)]];
+    const watermark = () => [[
+      tabs([['none', 'None'], ['text', 'Text'], ['image', 'Picture']], values.mark, (value) => set('mark', value, true)),
+      values.mark === 'text' && labelled('Text', h('textarea', { class: 'field', rows: 2, maxlength: 500, value: values.mark_text, oninput: (event) => set('mark_text', event.target.value) })),
+      values.mark === 'text' && colorField('Colour', values, 'mark_color', set),
+      values.mark === 'image' && chooser('image', values, 'mark_image', set),
+      ...(marked ? [slider('Width', values, 'mark_size', [5, 100], set), slider('Angle', values, 'mark_angle', [-180, 180], set, '°'), slider('Opacity', values, 'mark_opacity', [1, 100], set)] : []),
+      ranges('Pages', values, set, 'All, or for example 2-')], !marked ? [] : [
+      values.mark === 'text' && fontField(values, 'mark_font', set),
+      checkbox('Repeat over the whole page', values.mark_tile, (value) => set('mark_tile', value)),
+      checkbox('Behind the content', values.mark_below, (value) => set('mark_below', value)),
+      values.mark_below && note('Scans and pages with a background cover everything behind them.')]];
+    return [tilePanel([
+      { id: 'numbers', icon: 'text_fields', name: 'Numbers & Texts', content: numbers, changed: () => texts.some((key) => values[key]) },
+      { id: 'watermark', icon: 'branding_watermark', name: 'Watermark', content: watermark, changed: () => values.mark !== 'none' },
+    ], { options: values, base: values, set, tile: topic, show: (name) => { topic = name; set('mark', values.mark, true); } })];
   },
 });

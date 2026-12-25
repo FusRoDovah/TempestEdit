@@ -2,7 +2,7 @@
 
 import { call, toast } from '../api.js';
 import { button, empty, h, heading, plural, size } from '../dom.js';
-import { tabGroups } from '../edits.js';
+import { tileBar } from '../panel.js';
 import { browseFiles, listen, removeFiles, state } from '../state.js';
 import { about, known, pdfs } from './pdf_files.js';
 import { book, organize } from './pdf_organize.js';
@@ -13,12 +13,9 @@ import { pictures, recognise } from './pdf_recognise.js';
 import { compress, convert, protect, split, stamp } from './pdf_tools.js';
 
 const VIEWS = { organize, edit, stamp, forms, split, compress, protect, convert, recognise, compare, read };
-const TABS = [
-  ['Pages', [['organize', 'Merge & Organize'], ['split', 'Split'], ['stamp', 'Numbers & Watermark']]],
-  ['Content', [['edit', 'Edit'], ['forms', 'Fill In Form'], ['recognise', 'Text Recognition']]],
-  ['File', [['compress', 'Compress'], ['protect', 'Protect & Unlock'], ['convert', 'Export']]],
-  ['View', [['read', 'Read & Info'], ['compare', 'Compare']]],
-];
+const TABS = [['organize', 'picture_as_pdf', 'Merge & Organize'], ['split', 'content_cut', 'Split'], ['compress', 'compress', 'Compress'], ['edit', 'edit_note', 'Edit & Sign'],
+  ['forms', 'checklist', 'Fill In Form'], ['stamp', 'branding_watermark', 'Numbers & Watermark'], ['convert', 'image', 'Export'], ['protect', 'lock', 'Protect'],
+  ['recognise', 'document_scanner', 'Recognise Text'], ['compare', 'compare', 'Compare'], ['read', 'info', 'Read & Info']];
 
 // Kept while the program runs, so switching pages loses nothing.
 let tab = 'organize';
@@ -56,7 +53,7 @@ export function show(root, section, open, wanted) {
         : 'Merge, edit, fill in, split, compress, protect, export and recognise text',
       files.length > 0 && button('Clear', () => removeFiles(files.map((file) => file.path))),
       button('Add Files', browseFiles, !files.length)),
-      tabGroups(TABS, tab, (chosen) => { tab = chosen; draw(); }));
+      tileBar(TABS, tab, (chosen) => { tab = chosen; draw(); }));
   }
 
   function draw() {

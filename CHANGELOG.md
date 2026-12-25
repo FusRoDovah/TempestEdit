@@ -11,7 +11,11 @@
 - The navigation is shorter and in groups. “File Conversion” is now “Convert Files”, and “Batch Processing” is “Queue”
 - When something is finished, “Show in Folder” leads to it. When something failed, the queue shows the reason at once
 - The button to save stays in sight in Images, GIF & Animation, Video, Audio and Convert Files
-- Images: rarely used options are together under “More Effects”. PDF: the tabs are in groups
+- Images, GIF & Animation, Video and Audio: the options no longer hide in menus inside of menus. One button for each topic,
+  like Size, Crop, Colours or Text, shows its few options at once, and rare ones are under a single “More options”.
+  A dot marks what you changed, and “Reset” sets a topic back
+- Images: “Add or Remove Things” is now “Text & Logo” and “Hide” beside the other options. PDF: one bar with all tools
+- The button to save says the format, for example “Save as MP4”
 - Labels are easier to read, and only the main button of a page is bright
 
 ## 1.6.0

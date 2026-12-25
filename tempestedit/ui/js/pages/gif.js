@@ -4,13 +4,13 @@ import { call, request, started, toast } from '../api.js';
 import { arrange } from '../arrange.js';
 import { brushTool } from '../brush.js';
 import { actions, button, change, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
-import { cropTool, defaults, tabs, unfold } from '../edits.js';
+import { cropTool, defaults, tabs } from '../edits.js';
 import { keeper } from '../effects.js';
 import { engineCard } from '../engine.js';
-import { layerTool } from '../overlay.js';
+import { isLayers, layerTool, tileOf } from '../overlay.js';
 import { Project } from '../project.js';
 import { browseFiles, listen, state } from '../state.js';
-import { optionPanel } from './gif_options.js';
+import { optionPanel, saveText } from './gif_options.js';
 import { join, moving, start, still, videoPart } from './gif_sources.js';
 
 const OPERATION = 'animation';
@@ -27,8 +27,8 @@ const look = (options) => JSON.stringify(Object.entries(options).filter(([key]) 
 let options = null;
 let project = null;
 let source = null; // the video or image whose use is being chosen
-let section = 'save';
-let wish = 'save'; // the options to begin with, chosen on the start page
+let tile = 'format'; // the topic of the options
+let wish = 'format'; // the options to begin with, chosen on the start page
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
 
 /** Offer this file on the next visit, unless an animation is being edited. */
@@ -41,8 +41,8 @@ export function show(root, _section, _open, wanted) {
   const only = (files) => (!project && files.length === 1 ? files[0] : null);
   const direct = wanted && wanted !== 'video' ? only(state.files.filter((file) => file.animated)) : null;
   if (wanted === 'video') source = only(state.files.filter((file) => file.kind === 'video')) ?? source;
-  else if (wanted) section = wanted;
-  wish = wanted && wanted !== 'video' ? wanted : 'save';
+  else if (wanted) tile = wanted;
+  wish = wanted && wanted !== 'video' ? wanted : 'format';
   let leave = () => {};
   let here = true;
   const go = (name) => {
@@ -81,8 +81,7 @@ async function open(go, files, part, more = {}) {
   opened.history = []; // adding the files is not a step to undo
   project = opened;
   options = { ...fresh(), loops: opened.loops, ...more };
-  section = more.motion ? 'time' : wish;
-  if (more.motion) unfold('Motion');
+  tile = more.motion ? 'motion' : wish;
   go('editor');
 }
 
@@ -141,7 +140,10 @@ function editor(root, { go }) {
     showFrame();
     render();
   });
-  const handles = layerTool(picture, layers, layersChanged);
+  const handles = layerTool(picture, layers, (redraw) => {
+    if (redraw) tile = tileOf(layers.layers[layers.selected]);
+    layersChanged(redraw);
+  });
   const protect = keeper(() => options, () => brush, (final) => {
     if (protect.active && crop.active) crop.toggle(false);
     if (protect.active && view !== 'frames') setView('frames');
@@ -155,7 +157,7 @@ function editor(root, { go }) {
   const brush = brushTool(picture, () => {
     if (view !== 'frames' || playing || crop.active) return null;
     if (protect.active) return protect.target();
-    const layer = section === 'layers' && layers.layers[layers.selected];
+    const layer = isLayers(tile) && layers.layers[layers.selected];
     return layer?.kind === 'paint' ? { strokes: layer.strokes, set: painted } : null;
   });
   layers.brush = brush;
@@ -201,7 +203,7 @@ function editor(root, { go }) {
       again = false;
       const frame = project.frames[project.current];
       // Layers are arranged on the picture itself, without borders and the like around it.
-      const around = section !== 'layers' || !options.layers.length;
+      const around = !isLayers(tile) || !options.layers.length;
       try {
         const made = await call('animation_frame', project.clips[0].path, { ...options, ...project.recipe() }, project.current, around);
         if (!alive || !still() || !changed() || project.frames[project.current]?.id !== frame.id) continue;
@@ -407,7 +409,7 @@ function editor(root, { go }) {
       if (view !== 'frames') setView('frames');
       drawStrip();
       render();
-      if (section === 'layers') drawPanel();
+      if (isLayers(tile)) drawPanel();
     },
     edited,
     remove,
@@ -437,7 +439,7 @@ function editor(root, { go }) {
 
   // Options
 
-  const panel = h('div', { class: 'card lg:col-span-4 p-gutter-lg flex flex-col gap-gutter-md' });
+  const panel = h('div', { class: 'card lg:col-span-5 xl:col-span-4 p-gutter-lg flex flex-col gap-gutter-md' });
 
   function drawPanel() {
     const others = moving().filter((file) => file.animated).length;
@@ -445,16 +447,16 @@ function editor(root, { go }) {
     const page = document.getElementById('main');
     const scrolled = page.scrollTop;
     panel.replaceChildren(
-      ...optionPanel({ options, set, crop, protect, still: project.frames.length === 1, layers, layersChanged, section,
+      optionPanel({ options, set, crop, protect, still: project.frames.length === 1, layers, layersChanged, tile,
         show: (name) => {
-          section = name;
+          tile = name;
           if (crop.active) crop.toggle(false);
           protect.active = false;
           drawPanel();
           render();
           brush.draw();
         } }),
-      actions(h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, 'Save'),
+      actions(h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, saveText(options)),
       others > 1 && singleSource() ? h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side, without your changes to single frames', onclick: () => saveAll() }, `Save All ${others} Animations Like This`) : ''));
     page.scrollTop = scrolled;
   }
@@ -497,7 +499,7 @@ function editor(root, { go }) {
     heading(name, `${project.width} × ${project.height} px`, button('Add Files', browseFiles), button('Close', close)),
     engine.element,
     h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
-      h('div', { class: 'lg:col-span-8 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
+      h('div', { class: 'lg:col-span-7 xl:col-span-8 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
         h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
           h('div', { class: 'flex items-center justify-between gap-gutter-md' }, viewTabs, facts),
           h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, brush.layer, note, film),
