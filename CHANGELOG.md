@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 **Easier to use**
 
@@ -17,6 +17,11 @@
 - Images: “Add or Remove Things” is now “Text & Logo” and “Hide” beside the other options. PDF: one bar with all tools
 - The button to save says the format, for example “Save as MP4”
 - Labels are easier to read, and only the main button of a page is bright
+- Images and GIF & Animation: the two lists of filters are one. The simple text of images is gone, “Text & Logo” does more
+
+**Fixed**
+
+- The window could stay empty after a cold start, because Windows refused some of the files of the page
 
 ## 1.6.0
 

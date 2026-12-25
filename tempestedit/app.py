@@ -129,6 +129,16 @@ def _start_again() -> None:
     subprocess.Popen([*command, "--pending"])
 
 
+def patient_server() -> None:
+    """Lets more requests wait at the local server that pywebview shows the page with.
+
+    The page loads about 60 files at once. With the standard of 5 waiting connections Windows
+    refuses some of them on a cold start, and the window stays empty.
+    """
+    from wsgiref.simple_server import WSGIServer
+    WSGIServer.request_queue_size = 128
+
+
 def main() -> None:
     """Runs until the last window is closed. Only one copy may get here, see start.py."""
     _setup_logging()
@@ -155,6 +165,7 @@ def main() -> None:
     threading.Thread(target=_refresh_menu, args=(desk.settings,), daemon=True).start()
     watcher = threading.Thread(target=desk.watch, daemon=True)
     log.info("Started")
+    patient_server()
     options: dict[str, Any] = {"icon": str(paths.resource("ui", "icon.ico")), "private_mode": True}
     webview.start(watcher.start, **options)
     desk.close()
