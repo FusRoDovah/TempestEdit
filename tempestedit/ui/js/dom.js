@@ -1,5 +1,12 @@
 // Small helpers to build elements. Text always goes in as text, so file names cannot inject HTML.
 
+/** In the Android app, see phone.js. What the phone cannot do is left out. */
+export const PHONE = globalThis.document?.documentElement.classList.contains('phone') ?? false;
+
+/** Instructions for the mouse, in the words for a finger. */
+export const touch = (text) => (PHONE ? text.replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap').replace('the mouse or a pen', 'your finger')
+  .replace('the mouse', 'your finger').replace('this computer', 'this phone').replace(' Press Tab to get to the next one.', '') : text);
+
 export function h(tag, props = {}, ...children) {
   const element = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
@@ -51,7 +58,7 @@ export const checkbox = (text, checked, onchange) =>
 export const empty = (name, text, ...more) =>
   h('div', { class: 'card p-gutter-xl flex flex-col items-center gap-gutter-md text-center' },
     icon(name, 'text-display-lg text-dark-outline'),
-    h('p', { class: 'text-body-md text-dark-on-surface-variant' }, text), ...more);
+    h('p', { class: 'text-body-md text-dark-on-surface-variant' }, PHONE ? text.replace(/^Drop/, 'Add') : text), ...more);
 
 export function size(bytes) {
   if (bytes === null || bytes === undefined) return '–';

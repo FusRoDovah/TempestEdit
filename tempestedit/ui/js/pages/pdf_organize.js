@@ -197,7 +197,7 @@ export function organize(root, { changed }) {
 
   root.append(h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
     h('div', { class: 'lg:col-span-8 flex flex-col gap-gutter-md min-w-0' },
-      h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-md' }, h('div', { class: 'flex flex-wrap items-center gap-gutter-md' }, viewTabs, h('div', { class: 'flex-1' }, tools)), grid, files)),
+      h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-md' }, h('div', { class: 'flex flex-wrap items-center gap-gutter-md' }, viewTabs, h('div', { class: 'wide flex-1' }, tools)), grid, files)),
     panel));
   drawView();
   return () => { alive = false; stopKeys(); book.onpictures = () => {}; };

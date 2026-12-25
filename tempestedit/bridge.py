@@ -23,7 +23,10 @@ from tempestedit.core.presets import Presets
 from tempestedit.operations import pdf_info, pdf_ocr, video
 from tempestedit.core.settings import CHOICES, RANGES, SettingsStore
 from tempestedit.system.themes import Themes
-from tempestedit.system import calibre, explorer, fonts, inpaint, ocr, office, recorder, sevenzip, shortcuts, sound, update
+from tempestedit.system import calibre, fonts, inpaint, ocr, office, phone, sevenzip, update
+
+if not phone.ACTIVE:
+    from tempestedit.system import explorer, recorder, shortcuts, sound
 
 log = logging.getLogger(__name__)
 
@@ -102,7 +105,7 @@ class Bridge:
         self._documents = previews.Documents(preview_dir)
         self._player = Player(preview_dir)
         self._large = self._was_large = False  # the window fills the screen
-        self._recorder = recorder.Recorder(self._recorded)
+        self._recorder: Any = None if phone.ACTIVE else recorder.Recorder(self._recorded)
         self._window: Any = None
         self._events: list[dict[str, Any]] = []
         self._events_lock = threading.Lock()

@@ -1,7 +1,7 @@
 // New versions: the note below the name of the app, and the card in the settings.
 
 import { call, request, toast } from './api.js';
-import { button, checkbox, h } from './dom.js';
+import { button, checkbox, h, PHONE } from './dom.js';
 import { setting, state } from './state.js';
 
 let newest = '';
@@ -18,6 +18,7 @@ function note() {
 export async function lookQuietly() {
   try { newest = await call('update_look', false); } catch { return; }
   note();
+  if (PHONE && newest) toast(`TempestEdit ${newest} is available`, false, { label: 'Look', run: page });
 }
 
 export function updateParts() {
@@ -34,7 +35,7 @@ export function updateParts() {
   }
 
   function draw() {
-    text.textContent = newest ? `Version ${newest} is available, you have ${state.version}. Download the installer and start it; your settings stay.` : `You have version ${state.version}.`;
+    text.textContent = newest ? `Version ${newest} is available, you have ${state.version}. ${PHONE ? 'Download the file for Android and open it' : 'Download the installer and start it'}; your settings stay.` : `You have version ${state.version}.`;
     actions.replaceChildren(...[newest && button('Open the Download Page', page, true), button('Look Now', look)].filter(Boolean));
   }
   draw();

@@ -41,7 +41,7 @@ export function compare(root, { changed }) {
     return { picture, layer, empty, element: h('div', { class: 'relative flex-1 min-w-0 bg-dark-surface-container-high' }, empty, picture, layer) };
   });
   const row = h('div', { class: 'flex items-start gap-gutter-md' }, sheets.map((sheet) => sheet.element));
-  const frame = h('div', { class: 'h-[72vh] min-h-[420px] overflow-auto rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 p-gutter-md' }, row);
+  const frame = h('div', { class: 'reader h-[72vh] min-h-[420px] overflow-auto rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 p-gutter-md' }, row);
   const position = h('span', { class: 'caption tabular-nums min-w-24 text-center' });
   const scale = h('span', { class: 'caption tabular-nums w-12 text-center' });
   const panel = h('div', { class: 'card lg:col-span-4 p-gutter-lg flex flex-col gap-gutter-md' });

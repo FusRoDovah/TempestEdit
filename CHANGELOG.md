@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+**New**
+
+- TempestEdit for Android 11 and newer: images, GIFs, PDF files, video, audio and subtitles, edited on the phone itself and
+  without internet. Download the APK file below on the phone and open it. Choose files in the app or share them from another one;
+  results are in `Download/TempestEdit`. Documents, ebooks, archives, text recognition, AI and the screen recorder stay on the PC
+
 ## 1.7.0
 
 **Easier to use**

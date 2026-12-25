@@ -1,0 +1,75 @@
+/* The Android app: the same pages in one column, with the navigation at the bottom. Loaded after app.css. */
+
+.phone { -webkit-tap-highlight-color: transparent; }
+.phone body { overscroll-behavior: none; }
+.phone #app-shell { flex-direction: column-reverse; height: 100dvh; }
+.phone #ornaments svg:not(:first-child) { display: none; }
+
+/* Navigation */
+.phone aside { width: 100%; padding: 0; gap: 0; border-right: 0; border-top: 1px solid rgb(59 73 76 / 0.5); }
+.phone aside > :not(nav) { display: none; }
+.phone #nav { flex-direction: row; overflow: visible; margin: 0; padding: 4px 4px 2px; gap: 0; }
+.phone #nav > button { flex: 1; flex-direction: column; justify-content: center; gap: 1px; padding: 5px 0; min-width: 0; border-radius: 12px; position: relative; }
+.phone #nav > button > span:nth-child(2) { flex: none; max-width: 100%; font-size: 12px; line-height: 16px; }
+.phone #nav > button > span:nth-child(3) { position: absolute; top: 2px; left: calc(50% + 12px); }
+
+/* Pages */
+.phone #main { min-height: 0; scrollbar-gutter: auto; }
+.phone #page { padding: 14px 12px 20px; gap: 14px; }
+.phone ::-webkit-scrollbar { display: none; }
+.phone h1.text-headline-lg { font-size: 22px; line-height: 28px; }
+.phone .card { min-width: 0; }
+.phone .btn { min-height: 42px; }
+.phone .btn-icon { width: 42px; height: 42px; }
+.phone .field { min-height: 44px; font-size: 16px; } /* smaller text would make Android zoom in */
+.phone input[type="range"] { height: 32px; }
+.phone .check { width: 22px; height: 22px; }
+.phone .tab { min-height: 38px; padding-inline: 14px; white-space: nowrap; flex-shrink: 0; }
+.phone .p-gutter-lg { padding: 14px; }
+.phone .p-gutter-xl { padding: 20px 14px; }
+
+/* Rows of choices are pushed sideways instead of using several lines */
+.phone .tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -12px; padding-inline: 12px; }
+.phone .card .tabs { margin-inline: -14px; padding-inline: 14px; }
+.phone .tiles { position: relative; display: flex; overflow-x: auto; margin-inline: -14px; padding-inline: 14px; }
+.phone .tile { min-width: 74px; min-height: 58px; flex-shrink: 0; }
+
+/* Editors: the picture stays in sight above the options */
+.phone [class*="lg:grid-cols-12"] { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.phone [class*="lg:grid-cols-12"] > .card { padding: 14px; }
+.phone .workspace > :first-child { display: contents; }
+.phone .workspace > :first-child > :first-child { position: sticky; top: 0; z-index: 20; padding: 8px; gap: 6px; background: rgb(21 29 31); }
+.phone .workspace > :first-child > .late { order: 3; }
+/* Away from the edges, where dragging means "back" to Android */
+.phone .stage { height: 31dvh !important; min-height: 180px; padding: 0 20px; }
+.phone .cutbar { margin-inline: 20px; }
+.phone .reader { height: 62dvh !important; min-height: 260px; padding: 8px; }
+.phone .actions { margin-inline: -14px; margin-bottom: -14px; padding: 10px 14px; }
+
+/* Home */
+.phone .offer { flex-wrap: wrap; }
+.phone .offer > :last-child { flex-basis: 100%; }
+.phone .offer .btn { flex: 1 1 40%; justify-content: flex-start; }
+.phone .toolcards { grid-template-columns: 1fr; gap: 8px; }
+.phone .toolcards .card { padding: 12px; }
+
+.phone .handle { width: 22px; height: 22px; }
+.phone #toast { left: 12px; right: 12px; bottom: 76px; max-width: none; }
+.phone #toast-text { flex: 1; }
+.phone [data-job] > :first-child { flex-wrap: wrap; }
+.phone [data-job] > :first-child > :first-child { flex-basis: 100%; }
+.phone [data-job] > :first-child > :last-child { margin-left: auto; }
+.phone .entry { flex-wrap: wrap; row-gap: 8px; }
+.phone .entry > :first-child { flex-basis: 100%; }
+.phone .entry > :last-child { margin-left: auto; }
+
+.phone .entry > .text-right { text-align: left; }
+.phone .wide { flex-basis: 100%; }
+.phone select.field { padding-left: 12px; font-size: 15px; }
+.phone summary { min-height: 40px; }
+.phone .sound { height: 72px; }
+
+/* More room while the keyboard is open */
+@media (max-height: 600px) and (orientation: portrait), (max-height: 260px) {
+  .phone:has(textarea:focus, input:not([type="range"], [type="checkbox"], [type="color"]):focus) aside { display: none; }
+}

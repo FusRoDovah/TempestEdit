@@ -214,6 +214,10 @@ class JobEngine:
                     return item.output
         raise ProcessingError("This job has no finished file")
 
+    def outputs_of(self, job_id: str) -> list[Path]:
+        with self._lock:
+            return [item.output for item in self._find(job_id).items if item.output]
+
     def recipe_of(self, job_id: str) -> tuple[str, dict[str, Any]]:
         with self._lock:
             job = self._find(job_id)

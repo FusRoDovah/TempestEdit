@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import subprocess
 import time
-import winreg
 from functools import cache
 from pathlib import Path
 from typing import Callable
@@ -18,6 +17,7 @@ _LONGEST = 120
 
 @cache
 def find() -> Path | None:
+    import winreg
     for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         try:
             place = winreg.QueryValue(root, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe")

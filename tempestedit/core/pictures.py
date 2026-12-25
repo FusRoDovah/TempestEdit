@@ -11,13 +11,16 @@ from typing import Any
 from urllib.parse import unquote
 
 import pillow_heif
-import pillow_jxl  # noqa: F401  (adds JPEG XL to Pillow)
 from lxml import etree
 from PIL import Image, TiffImagePlugin
 
 from tempestedit.core.detect import RAW
 from tempestedit.core.errors import ProcessingError
 from tempestedit.core.image_facts import exif_bytes
+from tempestedit.system import phone
+
+if not phone.ACTIVE:  # there is none for phones
+    import pillow_jxl  # noqa: F401  (adds JPEG XL to Pillow)
 
 pillow_heif.register_heif_opener()
 
@@ -48,6 +51,8 @@ def raw(path: Path) -> Image.Image:
 
 
 def _develop(path: Path) -> Image.Image:
+    if phone.ACTIVE:
+        raise ProcessingError("RAW photos can only be opened by TempestEdit on the PC")
     import rawpy  # takes a moment, so only when it is needed
     try:
         # Always by path: rawpy crashes the whole program when it reads from an open file.

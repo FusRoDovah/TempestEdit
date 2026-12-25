@@ -9,7 +9,6 @@ import queue
 import shutil
 import subprocess
 import threading
-import winreg
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +56,7 @@ def _complete(folder: Path) -> bool:
 
 def _installed() -> Path | None:
     """A LibreOffice that the user installed."""
+    import winreg
     for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         try:
             with winreg.OpenKey(root, r"SOFTWARE\LibreOffice\LibreOffice") as key:

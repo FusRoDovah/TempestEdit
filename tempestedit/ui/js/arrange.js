@@ -1,14 +1,17 @@
 // Selecting, dragging and keyboard shortcuts for the cards of a Sequence.
 // Cards are the children of `area` and carry their position in data-index.
 
+import { PHONE } from './dom.js';
+
 const typing = (element) => /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) && element.type !== 'range';
 
 /**
  * touched() is called before anything happens, selected() after a change of the selection,
- * edited() after a change of the list. remove() deletes the selection.
+ * edited() after a change of the list. remove() deletes the selection. With `several` a click adds to the
+ * selection, as Ctrl does: a phone has no such key.
  * Returns a function that removes the shortcuts again.
  */
-export function arrange(area, model, { touched = () => {}, selected, edited, remove, key = () => false }) {
+export function arrange(area, model, { touched = () => {}, selected, edited, remove, key = () => false, several = PHONE }) {
   let anchor = 0;
   let target = -1;
 
@@ -21,7 +24,7 @@ export function arrange(area, model, { touched = () => {}, selected, edited, rem
       const [from, to] = [Math.min(anchor, index), Math.max(anchor, index)];
       model.selected = new Set(model.items.slice(from, to + 1).map((item) => item.id));
     } else {
-      if (event.ctrlKey) {
+      if (event.ctrlKey || several) {
         if (!model.selected.delete(id)) model.selected.add(id);
       } else {
         model.selected = new Set(model.selected.size === 1 && model.selected.has(id) ? [] : [id]);

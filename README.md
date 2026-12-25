@@ -1,6 +1,6 @@
 # TempestEdit
 
-Windows app to edit, convert and compress files. Everything runs on your own computer; no file is
+Windows and [Android](#android) app to edit, convert and compress files. Everything runs on your own computer or phone; no file is
 uploaded.
 
 ## What works
@@ -120,6 +120,20 @@ For TempestHome, Edit keeps `%APPDATA%\Tempest\activity\tempestedit.json` up to 
 which Home shows on its dashboard. The file stays on this computer; *Share recent file work with TempestHome* in the settings
 switches it off and removes it, and clearing the history empties it. Edit works the same without TempestHome.
 
+## Android
+
+The app is the same program with a layout for phones (Android 11 or newer, 64 bit). It works offline and has the tools for images,
+GIF & animation, PDF, video, audio and subtitles, with previews, presets, queue and history.
+
+- Install: download `TempestEdit-…-android.apk` from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest)
+  on the phone and open it. Android asks once whether your browser may install apps.
+- Choose files in the app, or share them with TempestEdit from another app. Results are in `Download/TempestEdit`.
+- Long work goes on while you use other apps, with its progress in a notification.
+- Only on the PC: documents, ebooks, archives, text recognition, removing objects with AI, the screen recorder, RAW photos,
+  JPEG XL, and saving as HEIC (the app reads HEIC).
+
+How it is built: [android/README.md](android/README.md).
+
 ## Start
 
 **Installer:** download `TempestEdit-…-setup.exe` from the [latest release](https://github.com/FusRoDovah/TempestEdit/releases/latest) and
@@ -151,6 +165,7 @@ Settings and history are in `%APPDATA%\TempestEdit`, temporary files in
 | `tempestedit/conversions.py` | Which file can become what, over all operations |
 | `tempestedit/handoff.py`, `menu.py` | The way from the Explorer menu to the jobs |
 | `tempestedit/bridge.py` | The functions the interface can call |
+| `tempestedit/mobile.py`, `android` | The Android app |
 | `tools/ui` | Builds `app.css` with Tailwind, needed only after changing classes |
 
 A new operation implements `Operation` from `operations/base.py` and is added to the list in
@@ -196,3 +211,8 @@ and Calibre from its own website (GPL 3.0). JPEG XL is handled by
 [pillow-jxl-plugin](https://github.com/Isotr0py/pillow-jpegxl-plugin) (GPL 3.0) with libjxl (BSD). Objects are removed with
 [LaMa](https://github.com/advimman/lama) in the [version for ONNX](https://huggingface.co/Carve/LaMa-ONNX) (Apache License 2.0),
 which is downloaded on demand (208 MB) and runs in [ONNX Runtime](https://onnxruntime.ai/) (MIT).
+
+The Android app contains Python and [Chaquopy](https://chaquo.com/chaquopy/) (MIT), NumPy (BSD), lxml (BSD), the libraries for pictures
+and PDF files named above without x265, and FFmpeg 7 with x264, x265 and other libraries (GPL 3.0) as built by
+[youtubedl-android](https://github.com/yausername/youtubedl-android) from the packages of
+[Termux](https://github.com/termux/termux-packages), where their sources are.

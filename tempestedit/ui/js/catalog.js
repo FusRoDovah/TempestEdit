@@ -2,7 +2,9 @@
 // Sections without tools are shown as planned. `label` is the short name in the navigation, `area` its heading there.
 // A tool is [title, text, icon, part of the page, topic of options (see panel.js)].
 
-export const SECTIONS = [
+import { PHONE } from './dom.js';
+
+const ALL = [
   { id: 'home', title: 'Home', icon: 'apps' },
   { id: 'convert', title: 'Convert Files', icon: 'transform', tools: [
     ['Convert Any File', 'Shows every format that is possible', 'transform'],
@@ -103,6 +105,11 @@ export const SECTIONS = [
   { id: 'history', title: 'History', area: 'Activity', icon: 'history' },
   { id: 'settings', title: 'Settings', area: 'Activity', icon: 'settings' },
 ];
+
+// The phone has no LibreOffice, Calibre, 7-Zip, AI model, text recognition of Windows and RAW developer.
+const PC_ONLY = ['document', 'ebook', 'archive', 'record', 'Remove Object from Image', 'Remove Object from GIF', 'Open RAW, HEIC & SVG', 'Text Recognition (OCR)'];
+const possible = (name) => !PHONE || !PC_ONLY.includes(name);
+export const SECTIONS = ALL.filter((section) => possible(section.id)).map((section) => ({ ...section, tools: section.tools?.filter(([title]) => possible(title)) }));
 
 export const KINDS = { image: 'image', video: 'movie', audio: 'music_note', pdf: 'picture_as_pdf',
   document: 'description', ebook: 'menu_book', archive: 'folder_zip', subtitle: 'subtitles', unknown: 'draft' };

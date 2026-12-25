@@ -66,7 +66,7 @@ export function fileList(changed) {
         h('span', { class: 'caption tabular-nums' }, broken ? 'damaged' : `${pages.length ? `${plural(pages.length, 'page')} · ` : ''}${size(entry.size)}`)),
       iconButton('close', `Remove ${entry.name}`, () => removeFiles([entry.path])));
   };
-  return h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-xs max-h-64 overflow-y-auto' }, pdfs().map(row));
+  return h('div', { class: 'late card p-gutter-md flex flex-col gap-gutter-xs max-h-64 overflow-y-auto' }, pdfs().map(row));
 }
 
 /**

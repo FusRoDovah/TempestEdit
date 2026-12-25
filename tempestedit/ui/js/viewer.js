@@ -76,7 +76,7 @@ export function viewer({ file, operation, options, compare, program,
     element: h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
       h('div', { class: 'flex items-center justify-between gap-gutter-md' }, sides,
         h('div', { class: 'flex items-center gap-gutter-sm ml-auto' }, iconButton('chevron_left', 'Previous page', turn(-1)), position, iconButton('chevron_right', 'Next page', turn(1)))),
-      h('div', { class: 'h-[520px] rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden p-gutter-sm' }, picture, text, problem),
+      h('div', { class: 'stage h-[520px] rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden p-gutter-sm' }, picture, text, problem),
       compare && about),
     show,
     side: () => side,
@@ -103,7 +103,7 @@ export const fileRow = (entry, name, active, choose, before, ...after) =>
     iconButton('close', `Remove ${entry.name}`, () => removeFiles([entry.path])));
 
 /** Preview and files on the left, options on the right. */
-export const workplace = (preview, rows, panel) => h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
+export const workplace = (preview, rows, panel) => h('section', { class: 'workspace grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
   h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0' }, preview,
-    h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-xs max-h-64 overflow-y-auto' }, rows)),
+    h('div', { class: 'late card p-gutter-md flex flex-col gap-gutter-xs max-h-64 overflow-y-auto' }, rows)),
   panel);

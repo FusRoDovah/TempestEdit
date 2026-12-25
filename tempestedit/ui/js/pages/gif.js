@@ -3,7 +3,7 @@
 import { call, request, started, toast } from '../api.js';
 import { arrange } from '../arrange.js';
 import { brushTool } from '../brush.js';
-import { actions, button, change, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
+import { actions, button, change, h, heading, icon, iconButton, PHONE, plural, select, size } from '../dom.js';
 import { cropTool, defaults, tabs } from '../edits.js';
 import { keeper } from '../effects.js';
 import { engineCard } from '../engine.js';
@@ -476,7 +476,7 @@ function editor(root, { go }) {
   const insert = h('div');
   function drawInsert() {
     const choices = others();
-    insert.replaceChildren(select([['', choices.length ? 'Insert or replace…' : 'Add images to insert them'],
+    insert.replaceChildren(select([['', choices.length ? (PHONE ? 'Insert…' : 'Insert or replace…') : 'Add images to insert them'],
       ...choices.map((file, index) => [`behind:${index}`, `Insert ${file.name}`]), ...choices.map((file, index) => [`replace:${index}`, `Replace frames by ${file.name}`])], '', async (value) => {
       const [place, index] = value.split(':');
       const file = choices[index];
@@ -498,11 +498,11 @@ function editor(root, { go }) {
   root.append(
     heading(name, `${project.width} × ${project.height} px`, button('Add Files', browseFiles), button('Close', close)),
     engine.element,
-    h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
+    h('section', { class: 'workspace grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
       h('div', { class: 'lg:col-span-7 xl:col-span-8 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
         h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
           h('div', { class: 'flex items-center justify-between gap-gutter-md' }, viewTabs, facts),
-          h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, brush.layer, note, film),
+          h('div', { class: 'stage relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, brush.layer, note, film),
           h('div', { class: 'flex items-center gap-gutter-md' }, playButton, position, h('span', { class: 'ml-auto w-56' }, insert))),
         h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' }, tools, range, strip)),
       panel));

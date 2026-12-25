@@ -16,6 +16,7 @@ from tempestedit.core.errors import ProcessingError
 from tempestedit.core.timeline import Segment
 from tempestedit.operations import edits
 from tempestedit.operations.base import Context, Operation
+from tempestedit.system import phone
 
 COPY = "copy"
 
@@ -356,8 +357,8 @@ class VideoConvert(Operation):
                 chain.append("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
                              "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv")
             if (video.width, video.height) != (width, height):
-                chain.append(f"scale={width}:{height}:force_original_aspect_ratio=decrease:"
-                             f"force_divisible_by=2:reset_sar=1,"
+                # As large as it fits, also when the pixels are not square.
+                chain.append(f"scale='min({width},trunc(round({height}*dar)/2)*2)':'min({height},trunc(round({width}/dar)/2)*2)',"
                              f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2")
             elif not video.plain:
                 chain.append(f"scale={width}:{height}")
@@ -432,6 +433,9 @@ class VideoConvert(Operation):
             plan.graph.append(f"{picture}[{index}:v]overlay=alpha=premultiplied[text]")
             picture = "[text]"
         fades = _fades("fade", options, length)
+        if phone.ACTIVE and (options["codec"] in ("h265", "av1") or plan.picture == "[v]"):
+            # FFmpeg 7 on the phone forgets the frame rate on the way. These two reckon with it, and joined parts need one.
+            fades = [*fades, f"fps={min(240, options['fps'] or video.fps or 30):.5f}"]
         plan.graph.append(f"{picture}{','.join([*fades, 'format=yuv420p'])}[picture]")
         plan.picture = "[picture]"
 

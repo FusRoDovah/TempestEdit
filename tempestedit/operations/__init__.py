@@ -24,13 +24,15 @@ from tempestedit.operations.pdf_protect import PdfProtect
 from tempestedit.operations.pdf_stamp import PdfStamp
 from tempestedit.operations.subtitle_convert import SubtitleConvert
 from tempestedit.operations.video import VideoConvert
+from tempestedit.system import phone
 
 OPERATIONS: dict[str, Operation] = {op.id: op for op in (
     ImageConvert(), ImageJoin(), ImageSplit(), ImageInfo(), Animation(), PdfBuild(), PdfSplit(), PdfCompress(), PdfProtect(),
     PdfExport(), PdfEdit(), PdfStamp(), PdfForm(), PdfInfo(), PdfOcr(), PdfCompare(),
     VideoConvert(), AudioConvert(),
     SubtitleConvert(), DocumentConvert(), DocumentMerge(), DocumentSplit(), DocumentCompress(), DocumentMetadata(), EbookConvert(), EbookMetadata(), EbookExtract(),
-    ArchiveCreate(), ArchiveExtract(), ArchiveConvert())}
+    ArchiveCreate(), ArchiveExtract(), ArchiveConvert())
+    if not phone.lacks(op.id)}
 
 
 def find(operation_id: str) -> Operation:

@@ -1,7 +1,7 @@
 // The searchable list of everything that was processed.
 
 import { request, started } from '../api.js';
-import { button, change, empty, h, heading, iconButton, size } from '../dom.js';
+import { button, change, empty, h, heading, iconButton, PHONE, size } from '../dom.js';
 import { nameForm } from '../presets.js';
 import { listen } from '../state.js';
 
@@ -15,15 +15,15 @@ export function show(root) {
   let sure = 0;
   const list = h('section', { class: 'flex flex-col gap-gutter-sm' });
 
-  const clear = button('Clear History', async () => {
+  const clear = button(PHONE ? 'Clear' : 'Clear History', async () => {
     if (!sure) { // asks by changing its own label, which goes back by itself
       clear.textContent = 'Really clear?';
-      sure = setTimeout(() => { sure = 0; clear.textContent = 'Clear History'; }, 4000);
+      sure = setTimeout(() => { sure = 0; clear.textContent = PHONE ? 'Clear' : 'Clear History'; }, 4000);
       return;
     }
     clearTimeout(sure);
     sure = 0;
-    clear.textContent = 'Clear History';
+    clear.textContent = PHONE ? 'Clear' : 'Clear History';
     await request('history_clear');
     load();
   });
@@ -44,7 +44,7 @@ export function show(root) {
     card.after(form);
   }
 
-  const row = (entry) => h('article', { class: 'card p-gutter-md flex items-center gap-gutter-md' },
+  const row = (entry) => h('article', { class: 'entry card p-gutter-md flex items-center gap-gutter-md' },
     h('div', { class: 'flex-1 min-w-0' },
       h('span', { class: 'font-title text-title-md block truncate', title: entry.source },
         fileName(entry.source), entry.output && ` → ${fileName(entry.output)}`),
@@ -57,7 +57,7 @@ export function show(root) {
         : h('span', { class: 'text-status-error' }, 'Failed')),
     h('div', { class: 'flex gap-gutter-xs' },
       entry.output && iconButton('open_in_new', 'Open output', () => request('history_open', entry.id)),
-      entry.output && iconButton('folder_open', 'Show in folder', () => request('history_show', entry.id)),
+      entry.output && iconButton(PHONE ? 'share' : 'folder_open', PHONE ? 'Share' : 'Show in folder', () => request('history_show', entry.id)),
       entry.reusable && iconButton('bookmark_add', 'Save as preset', (event) => name(entry, event)),
       iconButton('replay', 'Repeat', () => repeat(entry)),
       iconButton('delete', 'Remove entry (files stay)', () => remove(entry))));

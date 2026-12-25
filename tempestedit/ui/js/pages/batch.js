@@ -1,7 +1,7 @@
 // The queue: every job with its files.
 
 import { request } from '../api.js';
-import { button, change, empty, h, heading, iconButton, plural, size } from '../dom.js';
+import { button, change, empty, h, heading, iconButton, PHONE, plural, size } from '../dom.js';
 import { nameForm, presetList } from '../presets.js';
 import { listen, state } from '../state.js';
 
@@ -44,7 +44,8 @@ function card(job, draw, naming, startNaming) {
         reason && h('span', { class: 'text-body-sm text-status-error block' }, reason)),
       h('span', { class: `chip ${color}` }, text),
       h('div', { class: 'flex gap-gutter-xs' },
-        job.done > 0 && iconButton('folder_open', 'Show in folder', () => request('show_output', job.id)),
+        job.done > 0 && iconButton(PHONE ? 'open_in_new' : 'folder_open', PHONE ? 'Open' : 'Show in folder', () => request('show_output', job.id)),
+        PHONE && job.done > 0 && iconButton('share', 'Share', () => request('share_output', job.id)),
         job.reusable && iconButton('bookmark_add', 'Save as preset', () => startNaming(job.id)),
         ['failed', 'cancelled'].includes(job.state) && iconButton('refresh', 'Run unfinished files again', () => request('retry', job.id)),
         active ? iconButton('cancel', 'Cancel', () => request('cancel', job.id))

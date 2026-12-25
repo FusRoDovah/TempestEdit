@@ -18,7 +18,9 @@ from typing import Any, Iterable
 
 import pikepdf
 from fontTools import subset
+from fontTools.cffLib.CFF2ToCFF import convertCFF2ToCFF
 from fontTools.ttLib import TTCollection, TTFont, TTLibError
+from fontTools.varLib import instancer
 from pikepdf import Array, Dictionary, Matrix, Name, Pdf
 
 from tempestedit.core.errors import ProcessingError
@@ -30,7 +32,8 @@ Box = tuple[float, float, float, float]  # left, bottom, right, top
 
 # Used for characters the chosen font does not have.
 _FALLBACKS = ("Arial", "Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji", "Microsoft YaHei", "Yu Gothic", "Malgun Gothic",
-              "Microsoft JhengHei", "MS Gothic", "SimSun", "Leelawadee UI", "Ebrima", "Gadugi", "Cambria Math")
+              "Microsoft JhengHei", "MS Gothic", "SimSun", "Leelawadee UI", "Ebrima", "Gadugi", "Cambria Math",
+              "Symbols", "Symbols 2", "Noto Sans CJK")  # on the phone
 _INVISIBLE = {0x200B, 0x200C, 0x200D, 0x2060, 0xFE0E, 0xFE0F, 0xFEFF, 0xAD}
 
 
@@ -63,7 +66,7 @@ class Face:
             head = font["head"]
             self.box = [round(side * 1000 / self.unit) for side in (head.xMin, head.yMin, head.xMax, head.yMax)]
             self.angle = float(font["post"].italicAngle) if "post" in font else 0.0
-            self.outlines = "glyf" in font or "CFF " in font
+            self.outlines = "glyf" in font or "CFF " in font or "CFF2" in font
             name = font["name"].getDebugName(6) or Path(path).stem
             self.name = re.sub(r"[^A-Za-z0-9-]", "", name) or "Font"
         except (KeyError, TTLibError) as exc:
@@ -85,10 +88,20 @@ def _reduced(path: str, glyphs: frozenset[int]) -> tuple[bytes, bool]:
     options.drop_tables += ["fvar", "gvar", "avar", "HVAR", "MVAR", "VVAR", "STAT", "SVG ", "COLR", "CPAL", "CBDT", "CBLC",
                             "sbix", "GSUB", "GPOS", "GDEF", "BASE", "JSTF", "MATH", "DSIG", "meta", "MERG", "vhea", "vmtx", "VORG"]
     font = _open_font(path)
+    changeable = "CFF2" in font and "fvar" in font  # Android's Chinese, Japanese and Korean: all weights in one file
+    if changeable:
+        options.drop_tables = [table for table in options.drop_tables if table not in ("fvar", "avar", "HVAR", "STAT")]
     try:
         tool = subset.Subsetter(options)
         tool.populate(gids=sorted(glyphs | {0}))
         tool.subset(font)
+        if changeable:
+            smaller = io.BytesIO()
+            font.save(smaller)  # its glyphs can only be changed once they are read again
+            font = TTFont(smaller, recalcBBoxes=False)
+            instancer.instantiateVariableFont(font, {axis.axisTag: 400 if axis.axisTag == "wght" else axis.defaultValue for axis in font["fvar"].axes}, inplace=True)
+        if "CFF2" in font:  # PDF files know only the first kind
+            convertCFF2ToCFF(font)
         buffer = io.BytesIO()
         font.save(buffer)
         return buffer.getvalue(), "CFF " in font

@@ -1,11 +1,12 @@
 // Start page: add files, choose what to do with them, or find a tool.
 
 import { KINDS, OFFERS, POPULAR, SECTIONS } from '../catalog.js';
-import { button, h, icon, iconButton, plural, size } from '../dom.js';
+import { button, h, icon, iconButton, PHONE, plural, size } from '../dom.js';
 import { tabs } from '../edits.js';
 import { browseFiles, browseFolder, listen, removeFiles, state } from '../state.js';
 
 const SHOWN = 100;
+const others = PHONE ? 0 : 1; // what every file can be used for: packing it
 let query = '';
 let shelf = 'popular'; // which tools are shown while nothing is searched
 const kindOf = (file) => (file.animated ? 'animation' : file.kind);
@@ -16,9 +17,10 @@ function dropzone() {
     h('div', { class: 'flex items-center gap-gutter-md' },
       icon('upload_file', `${some ? 'text-headline-lg' : 'text-display-lg'} status-accent-text`),
       h('div', {},
-        h('h1', { class: `font-headline text-dark-on-surface ${some ? 'text-headline-md' : 'text-headline-lg'}` }, some ? 'Drop more files here' : 'Drop files or folders here'),
-        !some && h('p', { class: 'text-body-md text-dark-on-surface-variant' }, 'Then choose what to do with them. Your files stay on this computer, and originals are never changed.'))),
-    h('div', { class: 'flex gap-gutter-sm' }, button('Add Folder', browseFolder), button(some ? 'Add Files' : 'Choose Files', browseFiles, !some)));
+        h('h1', { class: `font-headline text-dark-on-surface ${some ? 'text-headline-md' : 'text-headline-lg'}` }, PHONE ? (some ? 'Add more files' : 'What do you want to edit?') : some ? 'Drop more files here' : 'Drop files or folders here'),
+        !some && h('p', { class: 'text-body-md text-dark-on-surface-variant' }, PHONE ? 'Choose files here, or share them with TempestEdit from another app. They stay on this phone, and originals are never changed.'
+          : 'Then choose what to do with them. Your files stay on this computer, and originals are never changed.'))),
+    h('div', { class: 'flex gap-gutter-sm' }, !PHONE && button('Add Folder', browseFolder), button(some ? 'Add Files' : 'Choose Files', browseFiles, !some)));
 }
 
 /** One line for every kind of file, with what is done most often with it. */
@@ -28,8 +30,9 @@ function offers(open) {
     h('h2', { class: 'font-headline text-headline-md' }, 'What do you want to do?'),
     kinds.map(([kind, files]) => {
       const [name, picture, choices] = OFFERS[kind];
-      const possible = choices.filter(([, , section]) => section !== 'convert' || files.some((file) => file.targets.length));
-      return h('div', { class: 'card p-gutter-md flex items-center gap-gutter-md' },
+      const possible = choices.filter(([, , section]) => SECTIONS.some((entry) => entry.id === section) && (section !== 'convert' || files.some((file) => file.targets.length)));
+      if (!possible.length) return null;
+      return h('div', { class: 'offer card p-gutter-md flex items-center gap-gutter-md' },
         icon(picture, 'text-headline-lg status-accent-text'),
         h('div', { class: 'w-40 shrink-0 min-w-0' },
           h('span', { class: 'font-title text-title-md block' }, plural(files.length, name)),
@@ -47,10 +50,10 @@ function fileList(open) {
       button('Remove All', () => removeFiles(state.files.map((file) => file.path)))),
     h('div', { class: 'max-h-56 overflow-y-auto flex flex-col gap-gutter-xs pr-gutter-xs' },
       state.files.slice(0, SHOWN).map((file) => h('div', { class: 'flex items-center gap-gutter-md px-gutter-sm py-gutter-xs rounded-lg bg-dark-surface-container-low' },
-        icon(KINDS[file.kind], `text-headline-md ${file.operations.length > 1 ? 'status-accent-text' : 'text-dark-outline'}`),
+        icon(KINDS[file.kind], `text-headline-md ${file.operations.length > others ? 'status-accent-text' : 'text-dark-outline'}`),
         h('span', { class: 'flex-1 min-w-0 truncate text-body-md', title: file.path }, file.name),
         file.mislabeled && h('span', { class: 'font-mono text-mono-sm text-status-paused' }, 'wrong extension'),
-        file.operations.length < 2 && h('span', { class: 'font-mono text-mono-sm text-dark-outline' }, 'can only be packed'),
+        file.operations.length <= others && h('span', { class: 'font-mono text-mono-sm text-dark-outline' }, PHONE ? 'only on the PC' : 'can only be packed'),
         h('span', { class: 'caption w-16 text-right truncate' }, file.format.toUpperCase()),
         h('span', { class: 'caption w-16 text-right tabular-nums' }, size(file.size)),
         iconButton('close', `Remove ${file.name}`, () => removeFiles([file.path])))),
@@ -89,7 +92,7 @@ function tools(open) {
 export function show(root, section, open) {
   const top = h('div', { class: 'contents' });
   const shelves = h('div');
-  const grid = h('div', { class: 'grid grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch' });
+  const grid = h('div', { class: 'toolcards grid grid-cols-2 lg:grid-cols-3 gap-gutter-md items-stretch' });
   const search = h('input', { type: 'search', class: 'field !w-72', placeholder: 'Search all tools', 'aria-label': 'Search all tools', value: query,
     oninput: (event) => { query = event.target.value; drawTools(); } });
   const choices = [['popular', 'Popular'], ...SECTIONS.filter((entry) => entry.area === 'Tools').map((entry) => [entry.id, entry.label ?? entry.title])];

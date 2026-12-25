@@ -6,7 +6,7 @@
 
 import { call, request, started, toast } from '../api.js';
 import { arrange } from '../arrange.js';
-import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
+import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, PHONE, plural, select, size } from '../dom.js';
 import { cropTool, tabs } from '../edits.js';
 import { tilePanel } from '../panel.js';
 import { browseFiles, listen, state } from '../state.js';
@@ -215,7 +215,7 @@ export function avPage(tool) {
     const handle = (side, label) => h('div', { 'data-side': side, title: label, class: 'absolute inset-y-0 w-2.5 -ml-[5px] rounded bg-status-downloading cursor-ew-resize' });
     const handles = { start: handle('start', 'Beginning of this part'), end: handle('end', 'End of this part') };
     const outside = { start: h('div', { class: 'absolute inset-y-0 left-0 bg-dark-background/75 pointer-events-none' }), end: h('div', { class: 'absolute inset-y-0 right-0 bg-dark-background/75 pointer-events-none' }) };
-    const bar = h('div', { class: 'relative h-16 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 touch-none cursor-pointer' },
+    const bar = h('div', { class: 'cutbar relative h-16 rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 touch-none cursor-pointer' },
       wave, outside.start, outside.end, head, handles.start, handles.end);
 
     function drawBar() {
@@ -451,7 +451,7 @@ export function avPage(tool) {
     const insert = h('div');
     function drawInsert() {
       const choices = usable();
-      insert.replaceChildren(select([['', 'Insert a file here…'], ...choices.map((file) => [file.path, file.name])], '', async (path) => {
+      insert.replaceChildren(select([['', PHONE ? 'Insert…' : 'Insert a file here…'], ...choices.map((file) => [file.path, file.name])], '', async (path) => {
         const file = choices.find((entry) => entry.path === path);
         if (!file) return;
         try {
@@ -476,11 +476,11 @@ export function avPage(tool) {
       bitrate && `${Math.round(bitrate / 1000)} kbit/s`].filter(Boolean).join(' · ');
     root.append(
       heading(line.clips.length > 1 ? plural(line.clips.length, 'file') : line.clips[0].name, line.clips.length > 1 ? clock(line.length) : about, button('Add Files', browseFiles), button('Close', close)),
-      h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
+      h('section', { class: 'workspace grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
         h('div', { class: 'lg:col-span-7 xl:col-span-8 flex flex-col gap-gutter-md min-w-0' },
           h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
             h('div', { class: 'flex items-center justify-between gap-gutter-md' }, viewTabs, facts),
-            h('div', { class: `relative ${tool.picture ? 'h-[400px]' : 'h-[180px]'} rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden` },
+            h('div', { class: `relative ${tool.picture ? 'stage h-[400px]' : 'sound h-[180px]'} rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden` },
               speaker, player, ...(crop ? [crop.layer] : []), note, sample),
             bar,
             h('div', { class: 'flex items-center gap-gutter-md' }, playButton, position, h('span', { class: 'ml-auto w-56' }, insert))),

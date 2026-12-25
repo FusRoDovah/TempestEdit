@@ -1,10 +1,10 @@
 // What all pages share: settings, jobs and the files that were added.
 
 import { request, toast } from './api.js';
-import { plural } from './dom.js';
+import { PHONE, plural } from './dom.js';
 
 export const state = { settings: {}, choices: {}, ranges: {}, defaults: {}, targets: {}, bookTargets: {}, archiveTargets: [], conversions: {}, jobs: [], files: [],
-  without: new Set(), recording: null };
+  without: new Set(), recording: null, page: 'home', missing: [] };
 
 const listeners = new Set();
 export function listen(listener) {
@@ -42,5 +42,6 @@ export function removeFiles(paths) {
   changed('files');
 }
 
-export const browseFiles = async () => addFiles(await request('choose_files'));
+/** The phone's file chooser offers what fits to the page. */
+export const browseFiles = async () => addFiles(await request('choose_files', ...(PHONE ? [state.page] : [])));
 export const browseFolder = async () => addFiles(await request('choose_folder'));

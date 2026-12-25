@@ -1,7 +1,7 @@
 // Forms: fields are filled in directly on the page. Read & Info: search, facts and metadata.
 
 import { call, request, started, toast } from '../api.js';
-import { button, checkbox, h, icon, labelled, plural, select, size } from '../dom.js';
+import { button, checkbox, h, icon, labelled, plural, select, size, touch } from '../dom.js';
 import { tabs } from '../edits.js';
 import { fold } from '../panel.js';
 import { about, withFile } from './pdf_files.js';
@@ -12,7 +12,7 @@ const filled = new Map(); // path -> { values, flatten }
 const changes = new Map(); // path -> metadata that was typed in
 let last = { path: '', text: '', found: null };
 
-const note = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, text);
+const note = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, touch(text));
 const layout = (view, above, panel) => [
   h('div', { class: 'card lg:col-span-8 p-gutter-md flex flex-col gap-gutter-sm min-w-0' },
     h('div', { class: 'flex flex-wrap items-center gap-gutter-md' }, above, view.bar), view.problem, view.frame), panel];

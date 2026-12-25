@@ -1,7 +1,7 @@
 // Big helper programs (LibreOffice, Calibre) that are downloaded when they are needed.
 
 import { request, toast } from './api.js';
-import { button, h, icon, size } from './dom.js';
+import { button, h, icon, PHONE, size } from './dom.js';
 
 /**
  * A card that offers the download and shows how far it is.
@@ -10,6 +10,7 @@ import { button, h, icon, size } from './dom.js';
  */
 export function engineCard(name, title, text, needed, ready) {
   const element = h('div', { class: 'contents' });
+  if (PHONE) return { element, draw() {}, stop() {} };
   let status = null;
   let timer = 0;
   let alive = true;

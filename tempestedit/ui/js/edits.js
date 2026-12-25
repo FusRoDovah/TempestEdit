@@ -26,7 +26,7 @@ export function slider(text, options, key, [min, max], set, unit = '%') {
 export const number = (text, options, key, set, hint = '') => labelled(text, h('input', { type: 'number', min: 0,
   class: 'field tabular-nums', placeholder: hint, value: options[key], oninput: (event) => set(key, event.target.value) }));
 
-export const tabs = (choices, value, choose) => h('div', { class: 'flex flex-wrap gap-gutter-xs' },
+export const tabs = (choices, value, choose) => h('div', { class: 'tabs flex flex-wrap gap-gutter-xs' },
   choices.map(([key, text]) => h('button', { type: 'button', class: 'tab', 'aria-pressed': String(value === key), onclick: () => choose(key) }, text)));
 
 export const colorField = (text, options, key, set) =>
@@ -101,7 +101,7 @@ export const simpleText = (options, set) => textAnd('Text', options.text, (value
  * <img> or <video> `picture`. `options.crop` holds the result in parts of the picture.
  */
 export function cropTool(picture, getOptions, changed) {
-  const corner = (name, style) => h('span', { 'data-corner': name, class: `absolute w-3 h-3 rounded-full bg-status-downloading ${style}` });
+  const corner = (name, style) => h('span', { 'data-corner': name, class: `handle absolute w-3 h-3 rounded-full bg-status-downloading ${style}` });
   const box = h('div', { class: 'absolute border-2 border-status-downloading cursor-move', style: 'box-shadow: 0 0 0 9999px rgb(8 15 17 / 0.65)' },
     corner('lt', '-left-1.5 -top-1.5 cursor-nwse-resize'), corner('rt', '-right-1.5 -top-1.5 cursor-nesw-resize'),
     corner('lb', '-left-1.5 -bottom-1.5 cursor-nesw-resize'), corner('rb', '-right-1.5 -bottom-1.5 cursor-nwse-resize'));

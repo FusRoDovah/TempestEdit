@@ -20,7 +20,7 @@ export function pageView(file, info, { load, drawn = () => {}, turned = () => {}
   const layer = h('div', { class: 'absolute inset-0' });
   const sheet = h('div', { class: 'relative mx-auto bg-dark-surface-container-high shrink-0' }, picture, layer);
   const problem = h('p', { class: 'text-body-md text-status-error text-center', hidden: true });
-  const frame = h('div', { class: 'h-[72vh] min-h-[420px] overflow-auto rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 p-gutter-md' }, sheet);
+  const frame = h('div', { class: 'reader h-[72vh] min-h-[420px] overflow-auto rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant/40 p-gutter-md' }, sheet);
   const position = h('input', { type: 'text', inputmode: 'numeric', class: 'field !w-14 text-center tabular-nums', 'aria-label': 'Page',
     onchange: () => view.go(Math.round(Number(position.value)) - 1 || 0) });
   const scale = h('span', { class: 'caption tabular-nums w-12 text-center' });

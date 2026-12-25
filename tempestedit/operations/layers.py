@@ -22,7 +22,7 @@ KINDS = ("text", "image", "area", "paint")
 MOVES = ("none", "left", "right", "up", "down", "type", "fade", "blink")
 METHODS = ("pixelate", "blur", "solid", "erase", "remove")
 MAX_LAYERS = 50
-_DEFAULT_FONTS = ("seguisb.ttf", "segoeui.ttf", "arial.ttf")
+_DEFAULT_FONTS = ("seguisb.ttf", "segoeui.ttf", "arial.ttf", "/system/fonts/Roboto-Regular.ttf")
 _text_lock = threading.Lock()  # fonts are shared, and FreeType does not allow that at the same time
 
 

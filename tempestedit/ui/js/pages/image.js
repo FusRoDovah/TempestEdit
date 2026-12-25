@@ -3,7 +3,7 @@
 
 import { call, request, started } from '../api.js';
 import { brushTool } from '../brush.js';
-import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
+import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, labelled, PHONE, plural, select, size } from '../dom.js';
 import { colorField, colourTile, cropTile, cropTool, defaults, sizeTile, slider, tabs } from '../edits.js';
 import { CANVAS, canvas, effectTiles, keeper, LIGHT, light } from '../effects.js';
 import { engineCard } from '../engine.js';
@@ -171,7 +171,7 @@ export function show(root, section, open, wanted, topic) {
 
   const base = { ...state.defaults[OPERATION], ...defaults() };
   const format = () => [[
-    labelled('Save as', select(FORMATS, options.format, (value) => set('format', value, true))),
+    labelled('Save as', select(FORMATS.filter(([key]) => !state.missing.includes(key)), options.format, (value) => set('format', value, true))),
     LOSSY.includes(options.format) && slider('Quality', options, 'quality', [10, 100], set),
     options.format === 'png' && checkbox('Reduce to 256 colours (much smaller)', options.palette, (value) => set('palette', value)),
     ['jpg', 'bmp'].includes(options.format) && colorField('Colour behind transparent areas', options, 'background', set),
@@ -237,13 +237,13 @@ export function show(root, section, open, wanted, topic) {
     list.scrollTop = scrolled;
   }
 
-  const workspace = h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
+  const workspace = h('section', { class: 'workspace grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' },
     h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0 lg:sticky lg:top-0' },
       h('div', { class: 'card p-gutter-lg flex flex-col gap-gutter-md' },
         h('div', { class: 'flex items-center justify-between gap-gutter-md' }, sides, facts),
-        h('div', { class: 'relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, brush.layer, note),
+        h('div', { class: 'stage relative checkered h-[400px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, picture, handles.layer, crop.layer, brush.layer, note),
         saved),
-      h('div', { class: 'card p-gutter-md' }, list)),
+      h('div', { class: 'late card p-gutter-md' }, list)),
     panel);
 
   function draw() {
@@ -251,7 +251,7 @@ export function show(root, section, open, wanted, topic) {
     const total = files.reduce((sum, file) => sum + file.size, 0);
     title.replaceChildren(heading('Image Tools', files.length ? `${plural(files.length, 'image')} · ${size(total)}` : 'Edit, convert, compress, combine and split',
       files.length > 0 && button('Clear', () => removeFiles(files.map((file) => file.path))),
-      button('Add Folder', browseFolder), button('Add Images', browseFiles, !files.length)),
+      !PHONE && button('Add Folder', browseFolder), button('Add Images', browseFiles, !files.length)),
     tabs(TABS, tab, (key) => {
       tab = key;
       side = 'result';
@@ -267,7 +267,7 @@ export function show(root, section, open, wanted, topic) {
     if (!files.length) {
       selected = null;
       body.replaceChildren(empty('image', state.files.length ? 'None of the added files is a supported image.'
-        : 'Drop images here or add them with the button above.'));
+        : PHONE ? 'Add images with the button above.' : 'Drop images here or add them with the button above.'));
       return;
     }
     if (VIEWS[tab]) {

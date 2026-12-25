@@ -1,7 +1,7 @@
 // The options beside a file. Every editor uses the same pattern, so that nobody has to search through menus:
 // a bar with one button for each topic, the few options of the chosen topic, and at most one "More options" below them.
 
-import { button, h, icon } from './dom.js';
+import { button, h, icon, PHONE } from './dom.js';
 
 const opened = new Set(); // what is unfolded, for all pages
 const same = (one, other) => (one && typeof one === 'object' ? JSON.stringify(one) === JSON.stringify(other) : String(one ?? '') === String(other ?? ''));
@@ -18,12 +18,17 @@ export function fold(id, title, ...children) {
 }
 
 /** The bar: choices are [id, icon, name]. */
-export const tileBar = (choices, value, choose) => h('div', { class: 'tiles', role: 'group' },
+export function tileBar(choices, value, choose) {
+  const bar = h('div', { class: 'tiles', role: 'group' },
   choices.map(([id, symbol, name]) => h('button', { type: 'button', class: 'tile', 'data-tile': id, 'aria-pressed': String(id === value), onclick: (event) => {
     choose(id);
     if (!event.detail) document.querySelector(`.tiles [data-tile="${id}"]`)?.focus(); // pressed with the keyboard, and drawn again
   } },
     icon(symbol, 'text-headline-md'), h('span', {}, name), h('span', { class: 'dot absolute top-1.5 right-1.5', hidden: true, title: 'Changed' }))));
+  // On the phone the bar is one line that can be pushed, and the chosen topic has to be in sight.
+  if (PHONE) requestAnimationFrame(() => { const tile = bar.querySelector('[aria-pressed="true"]'); if (tile) bar.scrollLeft = tile.offsetLeft - (bar.clientWidth - tile.offsetWidth) / 2; });
+  return bar;
+}
 
 /**
  * tiles: { id, icon, name, title, keys, marks, content, changed, reset }

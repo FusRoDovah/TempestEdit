@@ -1,7 +1,7 @@
 // Edit: texts, pictures, signatures, drawings, marks and comments on the page, and new text for a line.
 
 import { call, request, started, toast } from '../api.js';
-import { button, checkbox, h, icon, iconButton, labelled, plural } from '../dom.js';
+import { button, checkbox, h, icon, iconButton, labelled, plural, touch } from '../dom.js';
 import { colorField, slider, tabs } from '../edits.js';
 import { fontField, maybeColor } from '../effects.js';
 import { between, Draft, drawing, endsOf, limit, resized, simpler, spanned, wordAt } from '../marks.js';
@@ -33,7 +33,7 @@ const style = { text: { font: '', size: 14, color: '#000000', back: '', align: '
 let signature = null; // strokes of the last signature, only in memory
 let tool = 'select';
 
-const note = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, text);
+const note = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, touch(text));
 const draftOf = (file) => drafts.get(file.path) ?? drafts.set(file.path, new Draft()).get(file.path);
 const isLine = (item) => item.kind === 'shape' && ['line', 'arrow'].includes(item.shape);
 
@@ -137,7 +137,7 @@ export const edit = (root, page) => withFile(root, page, (file, info) => {
 
   function choose(name) {
     tool = name;
-    hint.textContent = HINTS[name] ?? '';
+    hint.textContent = touch(HINTS[name] ?? '');
     if (name !== 'select') chosen = null;
     drawToolbar();
     drawPanel();
@@ -462,7 +462,7 @@ export const edit = (root, page) => withFile(root, page, (file, info) => {
       view.go(item.page);
       chosen = item;
       tool = 'select';
-      hint.textContent = HINTS.select;
+      hint.textContent = touch(HINTS.select);
       drawToolbar();
       drawPanel();
       drawLayer();
@@ -495,7 +495,7 @@ export const edit = (root, page) => withFile(root, page, (file, info) => {
   view.refresh();
   return {
     element: [h('div', { class: 'card lg:col-span-8 p-gutter-md flex flex-col gap-gutter-sm min-w-0' }, toolbar,
-      h('div', { class: 'flex flex-wrap items-center gap-gutter-md' }, h('div', { class: 'flex-1 min-w-0' }, hint), view.bar), view.problem, view.frame), panel],
+      h('div', { class: 'flex flex-wrap items-center gap-gutter-md' }, h('div', { class: 'wide flex-1 min-w-0' }, hint), view.bar), view.problem, view.frame), panel],
     stop() {
       document.removeEventListener('keydown', keys);
       view.stop();

@@ -1,0 +1,145 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+// The Android app: the same Python program and pages as on the PC (../tempestedit), run by Chaquopy and shown in a WebView.
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+def program = rootProject.file("..")
+def number = (new File(program, "tempestedit/__init__.py").text =~ /__version__ = "(\d+)\.(\d+)\.(\d+)"/)
+assert number.find()
+def (major, minor, patch) = [number.group(1) as int, number.group(2) as int, number.group(3) as int]
+// The same pinned themes as the PC version; the archive of the tag, so that no git is needed.
+def themes = (new File(program, "requirements.txt").text =~ /tempest-themes @ git\+(\S+?)@(\S+)/)
+assert themes.find()
+
+// Pillow, pillow-heif and pikepdf for Android, built by native/build.sh
+def wheels = rootProject.file("wheels")
+assert wheels.isDirectory() : "Run native/fetch.sh and native/build.sh first, see README.md"
+
+// The key is never part of the repository: a properties file named by TEMPESTEDIT_SIGNING, or ~/.tempest/tempestedit-android-signing.
+def signing = new File(System.getenv("TEMPESTEDIT_SIGNING") ?: "${System.getProperty('user.home')}/.tempest/tempestedit-android-signing/signing.properties")
+// -Pabi=x86_64 for the emulator, -Pabi=arm64-v8a for phones. A release is for phones only: the emulator needs 60 MB more.
+def abis = (project.findProperty("abi") ?: "arm64-v8a").split(",")
+
+android {
+    namespace = "com.fusrodovah.tempestedit"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "com.fusrodovah.tempestedit"
+        minSdk = 30 // from here on an app may put files into Downloads without asking for all files
+        targetSdk = 35
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = "$major.$minor.$patch"
+        ndk { abiFilters.addAll(abis) }
+    }
+    signingConfigs {
+        release {
+            if (signing.exists()) {
+                def key = new Properties()
+                signing.withInputStream { key.load(it) }
+                storeFile = new File(signing.parentFile, key.storeFile)
+                storePassword = key.storePassword
+                keyAlias = key.keyAlias
+                keyPassword = key.storePassword
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix = ".debug" }
+        release { if (signing.exists()) signingConfig = signingConfigs.release }
+    }
+    buildFeatures { buildConfig = true }
+    // FFmpeg is a program. Android only starts programs that lie as files in the folder of the app's libraries.
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += ["**/libff*.so"] } }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+def copied = layout.buildDirectory.dir("program")
+def copyProgram = tasks.register("copyProgram", Sync) {
+    from(program) {
+        include "tempestedit/**"
+        exclude "**/__pycache__/**", "tempestedit/app.py", "tempestedit/__main__.py", "tempestedit/start.py", "tempestedit/menu.py", "tempestedit/handoff.py",
+                "tempestedit/ui/tt/**", "tempestedit/ui/progress.html", "tempestedit/system/office_worker.py"
+    }
+    into copied
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        pip {
+            options "--find-links", wheels.path
+            install "pillow==13.0.0"
+            install "pillow_heif==1.9.0"
+            install "pikepdf==10.18.5"
+            install "pypdfium2==5.15.2"
+            install "numpy==1.26.2"
+            install "lxml==5.3.0"
+            install "resvg_py==0.6.0"
+            install "beautifulsoup4>=4.13"
+            install "markdown-it-py>=4.0"
+            install "markdownify>=1.2"
+            install "openpyxl>=3.1.5"
+            install "fonttools>=4.60"
+            install "${themes.group(1)}/archive/refs/tags/${themes.group(2)}.zip"
+        }
+        // Both are read as files (pages, fonts, themes), so they have to exist as files.
+        extractPackages "tempestedit", "tempest_themes"
+    }
+    sourceSets { main { srcDir copied.get().asFile } }
+}
+
+// Five libraries that FFmpeg needs lie in another package of the same project, between a Python that is not wanted here.
+configurations { ffmpegMore }
+def moreLibraries = layout.buildDirectory.dir("ffmpegMore")
+def packMore = tasks.register("packMore") {
+    def packages = configurations.ffmpegMore
+    inputs.files(packages)
+    inputs.property("abis", abis.toList())
+    outputs.dir(moreLibraries)
+    doLast {
+        def wanted = ["libc++_shared.so": "libc++_shared.so", "libandroid-support.so": "libandroid-support.so", "libcrypto.so.3": "libcrypto.so.3",
+                      "libandroid-posix-semaphore.so": "libandroid-posix-semaphore.so", "libexpat.so.1.11.1": "libexpat.so.1"]
+        delete moreLibraries
+        new ZipFile(packages.singleFile).withCloseable { aar ->
+            abis.each { abi ->
+                def target = moreLibraries.get().file("$abi/libffmpeg.more.zip.so").asFile
+                target.parentFile.mkdirs()
+                def found = 0
+                new ZipOutputStream(target.newOutputStream()).withCloseable { out ->
+                    new ZipInputStream(aar.getInputStream(aar.getEntry("jni/$abi/libpython.zip.so"))).withCloseable { all ->
+                        for (def entry = all.nextEntry; entry != null; entry = all.nextEntry) {
+                            def name = wanted[entry.name - "usr/lib/"]
+                            if (name == null) continue
+                            out.putNextEntry(new ZipEntry("usr/lib/$name").tap { time = 0 })
+                            out << all
+                            found++
+                        }
+                    }
+                }
+                assert found == wanted.size() : "Libraries for FFmpeg are missing"
+            }
+        }
+    }
+}
+android.sourceSets.main.jniLibs.srcDir(moreLibraries)
+tasks.named("preBuild") { dependsOn packMore }
+
+tasks.configureEach { if (name.contains("Python") || name == "preBuild") dependsOn copyProgram }
+copyProgram.configure { dependsOn = [] }
+// Chaquopy does not see that a wheel of the same version was built again.
+tasks.configureEach { if (name.contains("PythonRequirements")) inputs.dir(wheels) }
+
+dependencies {
+    implementation "androidx.core:core:1.16.0"
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1") { transitive = false } // FFmpeg with x264, x265, AV1 and more (GPL)
+    ffmpegMore("io.github.junkfood02.youtubedl-android:library:0.18.1@aar") { transitive = false }
+}

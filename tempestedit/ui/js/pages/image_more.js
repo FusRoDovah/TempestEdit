@@ -1,7 +1,7 @@
 // Image Tools: combine several images, split one, and see or change metadata and colours.
 
 import { call, copyText, request, started, toast } from '../api.js';
-import { button, checkbox, h, icon, iconButton, labelled, plural, select, size } from '../dom.js';
+import { button, checkbox, h, icon, iconButton, labelled, plural, select, size, touch } from '../dom.js';
 import { number, slider, tabs } from '../edits.js';
 import { maybeColor } from '../effects.js';
 import { hsl, tiles } from '../picture.js';
@@ -21,17 +21,17 @@ let selected = null;
 
 const note = (text, style = 'text-dark-on-surface-variant') => h('p', { class: `text-body-sm ${style}` }, text);
 const whole = (options, key, set, least = 0) => (name, value) => set(key, value === '' ? least : Math.max(least, Math.round(Number(value)) || least));
-const saveAs = (options, set) => [labelled('Save as', select(FORMATS, options.format, (value) => set('format', value, true))),
+const saveAs = (options, set) => [labelled('Save as', select(FORMATS.filter(([key]) => !state.missing.includes(key)), options.format, (value) => set('format', value, true))),
   LOSSY.includes(options.format) && slider('Quality', options, 'quality', [10, 100], set)];
 
-const frame = (...children) => h('div', { class: 'relative checkered h-[480px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, ...children);
-const layout = (left, panel) => h('section', { class: 'grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' }, h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0' }, ...left), panel);
+const frame = (...children) => h('div', { class: 'stage relative checkered h-[480px] rounded-lg border border-dark-outline-variant/40 flex items-center justify-center overflow-hidden' }, ...children);
+const layout = (left, panel) => h('section', { class: 'workspace grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start' }, h('div', { class: 'lg:col-span-7 flex flex-col gap-gutter-md min-w-0' }, ...left), panel);
 const sidePanel = () => h('div', { class: 'card lg:col-span-5 p-gutter-lg flex flex-col gap-gutter-md' });
 
 /** The list of files, to choose the one that is shown. */
 function fileList(files, choose) {
   if (!files.some((file) => file.path === selected)) selected = files[0].path;
-  return h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-xs max-h-64 overflow-y-auto' }, files.slice(0, SHOWN).map((file) =>
+  return h('div', { class: 'late card p-gutter-md flex flex-col gap-gutter-xs max-h-64 overflow-y-auto' }, files.slice(0, SHOWN).map((file) =>
     h('div', { class: `flex items-center gap-gutter-sm px-gutter-sm rounded-lg border ${file.path === selected ? 'border-status-downloading/50 bg-dark-secondary-container/60' : 'border-transparent bg-dark-surface-container-low'}` },
       h('button', { type: 'button', class: 'flex-1 min-w-0 flex items-center gap-gutter-sm py-gutter-sm text-left', title: file.path, onclick: () => { selected = file.path; choose(); } },
         icon('image', 'text-headline-md text-dark-outline'), h('span', { class: 'flex-1 truncate text-body-sm' }, file.name), h('span', { class: 'caption tabular-nums' }, size(file.size))),
@@ -250,7 +250,7 @@ export function details(root, files) {
     };
     colors.replaceChildren(...[
       h('span', { class: 'caption' }, 'Picked colours'),
-      picked.length ? h('div', { class: 'flex flex-col gap-gutter-xs' }, picked.map(row)) : note('Click on the picture to pick a colour. A click on its value copies it.'),
+      picked.length ? h('div', { class: 'flex flex-col gap-gutter-xs' }, picked.map(row)) : note(touch('Click on the picture to pick a colour. A click on its value copies it.')),
       found?.colors.length > 0 && h('span', { class: 'caption' }, 'Main colours'),
       found?.colors.length > 0 && h('div', { class: 'flex flex-wrap gap-gutter-sm' }, found.colors.map(([color, part]) =>
         h('button', { type: 'button', class: 'flex flex-col items-center gap-gutter-xs', title: `Copy ${color}`, onclick: () => copyText(color) }, swatch(color, 'w-12 h-8'), h('span', { class: 'font-mono text-[11px]' }, color), h('span', { class: 'caption' }, part ? `${part}%` : '< 1%')))),

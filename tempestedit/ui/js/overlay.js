@@ -1,19 +1,19 @@
 // Texts, images and hidden areas on top of an animation (see operations/layers.py):
 // their controls, and handles to move them on the picture.
 
-import { button, checkbox, h, icon, iconButton, labelled, select } from './dom.js';
+import { button, checkbox, h, icon, iconButton, labelled, PHONE, select, touch } from './dom.js';
 import { chooser, colorField, slider, tabs } from './edits.js';
 import { fontField, maybeColor } from './effects.js';
 import { request } from './api.js';
 
 const MOVES = [['none', 'Stay'], ['left', 'Run to the left'], ['right', 'Run to the right'], ['up', 'Run upwards'], ['down', 'Run downwards'],
   ['type', 'Typewriter'], ['fade', 'Fade in and out'], ['blink', 'Blink']];
-const METHODS = [['pixelate', 'Pixelate'], ['blur', 'Blur'], ['solid', 'Cover'], ['erase', 'Erase'], ['remove', 'Remove with AI']];
+const METHODS = [['pixelate', 'Pixelate'], ['blur', 'Blur'], ['solid', 'Cover'], ['erase', 'Erase'], ...(PHONE ? [] : [['remove', 'Remove with AI']])];
 const TEXT = { kind: 'text', text: 'Text', font: '', size: 12, x: 0.5, y: 0.85, color: '#ffffff', outline: 30, outline_color: '#000000',
   back: '', angle: 0, opacity: 100, move: 'none', first: 1, last: 0 };
 const IMAGE = { kind: 'image', path: '', x: 0.5, y: 0.5, size: 30, opacity: 100, angle: 0, repeat: true, first: 1, last: 0 };
 const AREA = { kind: 'area', method: 'pixelate', box: [0.3, 0.3, 0.7, 0.7], strength: 30, color: '#000000', first: 1, last: 0 };
-const PAINT = { kind: 'paint', method: 'remove', strokes: [], strength: 30, color: '#000000', first: 1, last: 0 };
+const PAINT = { kind: 'paint', method: PHONE ? 'pixelate' : 'remove', strokes: [], strength: 30, color: '#000000', first: 1, last: 0 };
 const ICONS = { paint: 'brush', text: 'text_fields', image: 'image', area: 'visibility_off' };
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
 
@@ -115,8 +115,8 @@ function layerPanel(model, changed, kinds) {
   return [[
     h('div', { class: 'grid grid-cols-2 gap-gutter-xs' }, ...adding),
     rows.length ? h('div', { class: 'flex flex-col gap-gutter-xs' }, rows)
-      : h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, kinds === TEXTS ? 'Put texts, logos or other pictures on top. Move them with the mouse.'
-        : 'Pixelate, blur or cover an area, or paint over an object to remove it.'),
+      : h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, kinds === TEXTS ? touch('Put texts, logos or other pictures on top. Move them with the mouse.')
+        : PHONE ? 'Pixelate, blur or cover an area, or whatever you paint over.' : 'Pixelate, blur or cover an area, or paint over an object to remove it.'),
     ...main], [...more, ...common]];
 }
 

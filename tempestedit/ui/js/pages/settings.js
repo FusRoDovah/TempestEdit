@@ -1,5 +1,5 @@
 import { request, toast } from '../api.js';
-import { button, checkbox, h, heading, labelled, select, size } from '../dom.js';
+import { button, checkbox, h, heading, labelled, PHONE, select, size } from '../dom.js';
 import { engineLine } from '../engine.js';
 import { updateParts } from '../update.js';
 import { changed, setting, state } from '../state.js';
@@ -60,7 +60,7 @@ export function show(root) {
         if (looks.mode === 'global') parts.push(hint('TempestHome is set to use one theme for every app, so this choice waits until that changes.'));
       }
     }
-    parts.push(hint('Themes are shared by every Tempest app. TempestHome can manage them, but is not needed.'));
+    parts.push(hint(PHONE ? 'The same themes as in the other Tempest apps.' : 'Themes are shared by every Tempest app. TempestHome can manage them, but is not needed.'));
     look.replaceChildren(...parts);
   };
   drawLook();
@@ -75,6 +75,27 @@ export function show(root) {
   };
   drawMenu();
 
+  const defaults = card('Image Defaults',
+    labelled('Format', select(state.choices.image_format.map((name) => [name, name.toUpperCase()]),
+      state.settings.image_format, (value) => setting('image_format', value))),
+    number('Quality in %', 'image_quality'),
+    checkbox('Keep metadata', state.settings.keep_metadata, (value) => setting('keep_metadata', value)),
+    hint('Used the next time TempestEdit starts.'));
+  const performance = card('Performance', number('Files at the same time', 'parallel'),
+    hint('More is faster, but needs more memory with large files.'));
+  const storage = [number('History entries to keep', 'history_limit'),
+    h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary))];
+
+  if (PHONE) {
+    root.append(heading('Settings', `TempestEdit ${state.version}`),
+      card('Results', hint('Everything you save goes to the folder TempestEdit in the downloads of this phone. Pictures and videos also appear in the gallery. Existing files are never overwritten.'),
+        h('div', {}, button('Open Folder', () => request('open_output_dir')))),
+      defaults, card('Appearance', look), performance, card('Storage', ...storage), card('New Versions', ...updateParts()),
+      card('Only on the PC', hint('Office documents, ebooks, archives, text recognition, screen recording, RAW photos and removing objects with AI need TempestEdit for Windows.')));
+    measure();
+    return;
+  }
+
   root.append(heading('Settings', 'Changes are saved immediately'),
     h('div', { class: 'grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start' },
       card('Output',
@@ -83,21 +104,14 @@ export function show(root) {
         labelled('Output folder', folder),
         h('div', {}, button('Choose Folder', chooseFolder)),
         hint('Existing files are never overwritten. New files get a number instead.')),
-      card('Image Defaults',
-        labelled('Format', select(state.choices.image_format.map((name) => [name, name.toUpperCase()]),
-          state.settings.image_format, (value) => setting('image_format', value))),
-        number('Quality in %', 'image_quality'),
-        checkbox('Keep metadata', state.settings.keep_metadata, (value) => setting('keep_metadata', value)),
-        hint('Used the next time TempestEdit starts.')),
+      defaults,
       card('Appearance', look),
       card('Windows Explorer Menu', menu, checkbox('Show TempestEdit under “Send to”', state.settings.send_to, (value) => setting('send_to', value)),
         hint('Adds TempestEdit to the menu of the right mouse button. In Windows 11 it is under “Show more options” (or press Shift while you right-click). Up to 100 files can be selected.')),
-      card('Performance', number('Files at the same time', 'parallel'),
-        hint('More is faster, but needs more memory with large files.')),
+      performance,
       card('TempestHome', checkbox('Share recent file work with TempestHome', state.settings.home_share, (value) => setting('home_share', value)),
         hint('The files you processed last appear on the dashboard of TempestHome. The list stays on this computer, in the shared Tempest folder. TempestEdit works the same without TempestHome.')),
-      card('Storage', number('History entries to keep', 'history_limit'),
-        h('div', { class: 'flex items-center justify-between' }, temporary, button('Delete', clearTemporary)), place),
+      card('Storage', ...storage, place),
       card('New Versions', ...updateParts()),
       card('Helper Programs', engineLine('office', 'Office documents'), engineLine('calibre', 'Kindle and FB2 books'), engineLine('lama', 'removing objects'))));
   measure();

@@ -1,7 +1,7 @@
 // PDF Tools: the added files, their passwords, and one tab for every kind of work.
 
 import { call, toast } from '../api.js';
-import { button, empty, h, heading, plural, size } from '../dom.js';
+import { button, empty, h, heading, PHONE, plural, size } from '../dom.js';
 import { tileBar } from '../panel.js';
 import { browseFiles, listen, removeFiles, state } from '../state.js';
 import { about, known, pdfs } from './pdf_files.js';
@@ -15,7 +15,7 @@ import { compress, convert, protect, split, stamp } from './pdf_tools.js';
 const VIEWS = { organize, edit, stamp, forms, split, compress, protect, convert, recognise, compare, read };
 const TABS = [['organize', 'picture_as_pdf', 'Merge & Organize'], ['split', 'content_cut', 'Split'], ['compress', 'compress', 'Compress'], ['edit', 'edit_note', 'Edit & Sign'],
   ['forms', 'checklist', 'Fill In Form'], ['stamp', 'branding_watermark', 'Numbers & Watermark'], ['convert', 'image', 'Export'], ['protect', 'lock', 'Protect'],
-  ['recognise', 'document_scanner', 'Recognise Text'], ['compare', 'compare', 'Compare'], ['read', 'info', 'Read & Info']];
+  ['recognise', 'document_scanner', 'Recognise Text'], ['compare', 'compare', 'Compare'], ['read', 'info', 'Read & Info']].filter(([id]) => !PHONE || id !== 'recognise');
 
 // Kept while the program runs, so switching pages loses nothing.
 let tab = 'organize';
@@ -50,7 +50,7 @@ export function show(root, section, open, wanted) {
     const pages = files.reduce((sum, file) => sum + (about(file)?.pages.length ?? 0), 0);
     top.replaceChildren(
       heading('PDF Tools', files.length ? `${plural(files.length, 'document')} · ${plural(pages, 'page')} · ${size(files.reduce((sum, file) => sum + file.size, 0))}`
-        : 'Merge, edit, fill in, split, compress, protect, export and recognise text',
+        : 'Merge, edit, fill in, split, compress, protect and export',
       files.length > 0 && button('Clear', () => removeFiles(files.map((file) => file.path))),
       button('Add Files', browseFiles, !files.length)),
       tileBar(TABS, tab, (chosen) => { tab = chosen; draw(); }));

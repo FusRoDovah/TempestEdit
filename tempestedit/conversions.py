@@ -9,6 +9,7 @@ from tempestedit import operations
 from tempestedit.core import archives, documents, ebooks, media
 from tempestedit.core.detect import ARCHIVE, AUDIO, DOCUMENT, EBOOK, IMAGE, PDF, SINGLE, SUBTITLE, VIDEO, FileInfo, detect
 from tempestedit.core.errors import ProcessingError
+from tempestedit.system import phone
 
 QUALITIES = ("small", "normal", "best")
 
@@ -89,6 +90,10 @@ def targets(info: FileInfo) -> list[str]:
         found = {"folder", *(name for name in archives.TARGETS if info.format in SINGLE or name not in archives.ONE_FILE)}
     else:
         return []
+    if phone.ACTIVE:  # without the programs for documents, books and archives, and without text recognition
+        found &= {*_PAGES} if info.kind == PDF else set() if info.kind in (DOCUMENT, EBOOK, ARCHIVE) else CATALOG.keys() - {*phone.NO_PICTURES}
+        if info.kind == IMAGE:
+            found.discard("txt")
     return [name for name in CATALOG if name in found - own]
 
 

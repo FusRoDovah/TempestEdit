@@ -10,6 +10,7 @@ from functools import cache
 from pathlib import Path
 
 from tempestedit import APP_NAME
+from tempestedit.system import phone
 
 
 def _root(variable: str) -> Path:
@@ -75,11 +76,27 @@ def claim(folder: Path, stem: str, suffix: str) -> Path:
             number += 1
 
 
+def _carry(work: Path, target: Path) -> None:
+    """Move a folder, also to another drive."""
+    if not phone.ACTIVE:
+        shutil.move(work, target)
+        return
+    # Android's shared storage refuses the times and rights that shutil.move also wants to copy.
+    target.mkdir()
+    for part in sorted(work.rglob("*")):
+        place = target / part.relative_to(work)
+        if part.is_dir():
+            place.mkdir()
+        else:
+            shutil.copyfile(part, place)
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def _publish_folder(work: Path, folder: Path, name: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     staged = folder / f".{work.parent.name}.part"
     try:
-        shutil.move(work, staged)  # may cross drives, so it is not atomic
+        _carry(work, staged)  # may cross drives, so it is not atomic
         number = 0
         while True:
             target = folder / (f"{name} ({number})" if number else name)
@@ -88,8 +105,9 @@ def _publish_folder(work: Path, folder: Path, name: str) -> Path:
                 continue
             try:
                 return staged.rename(target)
-            except FileExistsError:  # another job was faster
-                continue
+            except OSError:
+                if not target.exists():
+                    raise
     except BaseException:
         shutil.rmtree(staged, ignore_errors=True)
         raise

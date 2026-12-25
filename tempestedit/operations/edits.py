@@ -179,7 +179,7 @@ def look(image: Image.Image, options: dict[str, Any]) -> Image.Image:
 
 @lru_cache(maxsize=64)
 def _font(size: int) -> Any:
-    for name in ("seguisb.ttf", "segoeui.ttf", "arial.ttf"):
+    for name in ("seguisb.ttf", "segoeui.ttf", "arial.ttf", "/system/fonts/Roboto-Regular.ttf"):
         try:
             return ImageFont.truetype(name, size)
         except OSError:

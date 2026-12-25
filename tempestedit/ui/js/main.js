@@ -2,7 +2,7 @@
 
 import { call, request, toast } from './api.js';
 import { SECTIONS } from './catalog.js';
-import { h, icon } from './dom.js';
+import { h, icon, PHONE } from './dom.js';
 import * as archive from './pages/archive.js';
 import * as audio from './pages/audio.js';
 import * as batch from './pages/batch.js';
@@ -32,6 +32,7 @@ let leave = () => {};
 export function open(id, part, topic) {
   if (id === current) return;
   current = id;
+  state.page = id;
   leave();
   const page = $('page');
   page.replaceChildren();
@@ -44,14 +45,17 @@ export function open(id, part, topic) {
 function drawNavigation() {
   const active = state.jobs.filter((job) => ['queued', 'running'].includes(job.state)).length;
   const focused = document.activeElement?.dataset?.page;
-  $('nav').replaceChildren(...SECTIONS.flatMap((section, index) => [section.area && section.area !== SECTIONS[index - 1].area
+  // On the phone the tools are opened from Home.
+  const shown = PHONE ? SECTIONS.filter((section) => section.id === 'home' || section.area === 'Activity') : SECTIONS;
+  const here = shown.some((section) => section.id === current) ? current : 'home';
+  $('nav').replaceChildren(...shown.flatMap((section, index) => [!PHONE && section.area && section.area !== SECTIONS[index - 1].area
     && h('span', { class: 'px-gutter-md pt-gutter-md pb-gutter-xs text-label-sm text-dark-outline' }, section.area), h('button', {
     type: 'button',
     'data-page': section.id,
-    'aria-current': section.id === current ? 'page' : null,
+    'aria-current': section.id === here ? 'page' : null,
     onclick: () => open(section.id),
     class: 'flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-pill text-left transition-colors duration-state-change '
-      + (section.id === current ? 'bg-dark-secondary-container text-dark-on-secondary-container'
+      + (section.id === here ? 'bg-dark-secondary-container text-dark-on-secondary-container'
         : 'hover:bg-dark-surface-container hover:text-dark-on-surface '
           + (!PAGES[section.id] ? 'text-dark-outline' : 'text-dark-on-surface-variant')),
   }, icon(section.icon, 'text-headline-md'),
@@ -102,7 +106,7 @@ async function poll() {
         else if (!['home', 'image', 'gif', 'pdf', 'video', 'audio', 'document', 'ebook', 'archive', 'convert'].includes(current)) open('home');
       } else {
         toast(event.text, event.kind === 'error', event.job && (event.kind === 'success'
-          ? { label: 'Show in Folder', run: () => request('show_output', event.job) }
+          ? { label: PHONE ? 'Open' : 'Show in Folder', run: () => request('show_output', event.job) }
           : current !== 'batch' && { label: 'See What Happened', run: () => open('batch') }));
       }
     }
@@ -128,8 +132,10 @@ listen((what) => {
 });
 
 const boot = await call('boot');
-Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges, defaults: boot.defaults, targets: boot.targets, bookTargets: boot.book_targets, archiveTargets: boot.archive_targets, conversions: boot.conversions });
+Object.assign(state, { settings: boot.settings, choices: boot.choices, ranges: boot.ranges, defaults: boot.defaults, targets: boot.targets, bookTargets: boot.book_targets, archiveTargets: boot.archive_targets, conversions: boot.conversions, missing: boot.missing ?? [] });
 tempestLook(state.settings);
+/** The back key of the phone: from a tool to Home, and from there out of the app. */
+window.appBack = () => { if (current === 'home') return false; open('home'); return true; };
 $('version').textContent = `v${boot.version} · local`;
 state.version = boot.version;
 drawOutput();

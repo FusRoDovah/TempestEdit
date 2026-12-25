@@ -12,3 +12,14 @@ tempestedit/ui/tt/
 # Design input, kept locally only
 /UI/
 /Specifications
+
+# Android
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/wheels/
+/android/local.properties
+/android/.idea/
+*.apk
+*.jks
+signing.properties
