@@ -58,7 +58,7 @@ export function join(root, { go, open }) {
         })),
         h('div', { class: 'card lg:col-span-4 p-gutter-lg flex flex-col gap-gutter-md' },
           tabs([['row', 'Side by side'], ['column', 'Below each other'], ['grid', 'Grid']], options.layout, (key) => { options.layout = key; draw(); }),
-          number('GAP (PX)', options, 'gap', (key, value) => { options[key] = value; }),
+          number('Gap (px)', options, 'gap', (key, value) => { options[key] = value; }),
           checkbox('Same size for all (the smallest)', options.equal, (value) => { options.equal = value; }),
           h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, chosen.length < 2 ? 'Choose at least two files in the order you want.' : chosen.length > 16 ? 'At most 16 files are possible.' : `${chosen.length} files chosen`),
           chosen.length >= 2 && chosen.length <= 16 && button('Put Together', () => open([{ ...chosen[0], name: `${chosen.length} files side by side` }],
@@ -113,9 +113,9 @@ export function still(root, { go, open, source }) {
           draw();
           lines();
         }),
-        pair(number(grid.by_size ? 'WIDTH (PX)' : 'COLUMNS', grid, 'x', set), number(grid.by_size ? 'HEIGHT (PX)' : 'ROWS', grid, 'y', set)),
-        pair(number('SKIP LEFT (PX)', grid, 'left', set), number('SKIP TOP (PX)', grid, 'top', set)),
-        pair(number('GAP ACROSS (PX)', grid, 'gap_x', set), number('GAP DOWN (PX)', grid, 'gap_y', set)), note,
+        pair(number(grid.by_size ? 'Width (px)' : 'Columns', grid, 'x', set), number(grid.by_size ? 'Height (px)' : 'Rows', grid, 'y', set)),
+        pair(number('Skip left (px)', grid, 'left', set), number('Skip top (px)', grid, 'top', set)),
+        pair(number('Gap across (px)', grid, 'gap_x', set), number('Gap down (px)', grid, 'gap_y', set)), note,
         button('Cut Into Frames', () => open([source], { grid: { ...grid } }), true),
       ] : [
         h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'The picture starts to move: waving, zooming, turning, scrolling and more. You can change everything in the editor.'),
@@ -178,9 +178,9 @@ export function videoPart(root, { go, open, source }) {
       };
       return h('div', { class: 'flex items-center gap-gutter-md' }, h('span', { class: 'caption w-12' }, text), range, field);
     };
-    controls.replaceChildren(line('START', 'start'), line('END', 'end'),
+    controls.replaceChildren(line('Start', 'start'), line('End', 'end'),
       h('div', { class: 'flex flex-wrap items-center justify-between gap-gutter-md' },
-        h('div', { class: 'flex items-center gap-gutter-md' }, h('span', { class: 'caption' }, 'FRAMES PER SECOND'),
+        h('div', { class: 'flex items-center gap-gutter-md' }, h('span', { class: 'caption' }, 'Frames per second'),
           tabs([[8, '8'], [12, '12'], [15, '15'], [24, '24'], [30, '30']], part.fps, (fps) => {
             part.fps = fps;
             controls.querySelectorAll('.tab').forEach((tab) => tab.setAttribute('aria-pressed', String(tab.textContent === String(fps))));

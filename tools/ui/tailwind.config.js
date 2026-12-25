@@ -86,6 +86,7 @@ module.exports = {
         'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
         'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
         'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'btn': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
         'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
         'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
         'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],

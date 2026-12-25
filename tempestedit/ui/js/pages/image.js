@@ -1,10 +1,10 @@
 // Image Tools. Edit and On Top: one set of options for all added images, with a real preview of the result.
 // The other tabs are in image_more.js.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started } from '../api.js';
 import { brushTool } from '../brush.js';
-import { button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
-import { colorField, cropTool, defaults, editGroups, slider, tabs } from '../edits.js';
+import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
+import { colorField, cropTool, defaults, editGroups, moreGroup, slider, tabs } from '../edits.js';
 import { effectGroups, keeper } from '../effects.js';
 import { engineCard } from '../engine.js';
 import { layerPanel, layerTool } from '../overlay.js';
@@ -23,7 +23,7 @@ const hint = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-varian
 let options = null; // kept while the program runs, so switching pages loses nothing
 let selected = null;
 let tab = 'edit';
-const TABS = [['edit', 'Edit & Convert'], ['layers', 'Text & Pictures on Top'], ['combine', 'Combine & Collage'], ['split', 'Split'], ['info', 'Metadata & Colours']];
+const TABS = [['edit', 'Edit & Convert'], ['layers', 'Add or Remove Things'], ['combine', 'Combine & Collage'], ['split', 'Split'], ['info', 'Metadata & Colours']];
 const VIEWS = { combine, split, info: details };
 
 export function show(root, section, open, wanted) {
@@ -170,12 +170,12 @@ export function show(root, section, open, wanted) {
       panel.replaceChildren(...[...layerPanel(layers, (redraw) => { if (redraw) drawOptions(); touched(); }),
         options.layers.length > 0 && count > 1 && hint('All added images get the same. Positions and sizes fit to every image.'),
         hint('Format, size and everything else are under Edit & Convert.'),
-        button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true)].filter(Boolean));
+        actions(button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true))].filter(Boolean));
       return;
     }
     panel.replaceChildren(...[
-      labelled('SAVE AS', select(FORMATS, options.format, (value) => set('format', value, true))),
-      LOSSY.includes(options.format) && slider('QUALITY', options, 'quality', [10, 100], set),
+      labelled('Save as', select(FORMATS, options.format, (value) => set('format', value, true))),
+      LOSSY.includes(options.format) && slider('Quality', options, 'quality', [10, 100], set),
       options.format === 'png' && checkbox('Reduce to 256 colours (much smaller)', options.palette, (value) => set('palette', value)),
       ['jpg', 'bmp'].includes(options.format) && colorField('Colour behind transparent areas', options, 'background', set),
       options.format === 'ico' && hint('All usual sizes up to 256 pixels in one file. Transparent borders make the picture square.'),
@@ -184,16 +184,16 @@ export function show(root, section, open, wanted) {
       original?.format === 'svg' && hint('This is a drawing without fixed pixels. It stays sharp in every size you choose below.'),
       RAW.includes(original?.format) && hint('RAW photo, developed with the white balance of the camera.'),
       ...editGroups(options, set, crop),
-      ...effectGroups(options, set, state.defaults[OPERATION], protect).flat(),
+      moreGroup('More Effects', effectGroups(options, set, state.defaults[OPERATION], protect).flat()),
       checkbox('Keep metadata (camera, date, location)', options.metadata, (value) => set('metadata', value)),
-      button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true),
+      actions(button(count === 1 ? 'Save Image' : `Save ${count} Images`, start, true)),
     ].filter(Boolean));
   }
 
   async function start() {
     const files = images().map((file) => file.path);
     if (await request('submit', OPERATION, files, options) !== undefined) {
-      toast(`${plural(files.length, 'image')} queued`);
+      started(plural(files.length, 'image'));
     }
   }
 

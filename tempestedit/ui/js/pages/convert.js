@@ -1,19 +1,19 @@
 // File Conversion: one place for all kinds of files. Shows only what is possible for the chosen one.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started } from '../api.js';
 import { KINDS, SECTIONS } from '../catalog.js';
-import { button, empty, h, heading, icon, plural, size } from '../dom.js';
+import { actions, button, empty, h, heading, icon, plural, size } from '../dom.js';
 import { tabs } from '../edits.js';
 import { engineCard } from '../engine.js';
 import { browseFiles, listen, removeFiles, state } from '../state.js';
 import { fileRow, viewer, workplace } from '../viewer.js';
 
 const QUALITY = {
-  picture: ['QUALITY', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best']]],
-  video: ['QUALITY', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best'], ['copy', 'Without conversion']]],
-  sound: ['QUALITY', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best']]],
-  animation: ['QUALITY', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best']]],
-  archive: ['COMPRESSION', [['best', 'Fast'], ['normal', 'Normal'], ['small', 'Smallest file']]],
+  picture: ['Quality', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best']]],
+  video: ['Quality', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best'], ['copy', 'Without conversion']]],
+  sound: ['Quality', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best']]],
+  animation: ['Quality', [['small', 'Small file'], ['normal', 'Normal'], ['best', 'Best']]],
+  archive: ['Compression', [['best', 'Fast'], ['normal', 'Normal'], ['small', 'Smallest file']]],
 };
 const SEEN = ['image', 'pdf', 'document', 'ebook']; // kinds with a preview
 const UNSEEN = ['mp4', 'webm', 'mov', 'frames', 'epub', 'azw3', 'mobi', 'fb2']; // results without one, or only with much work
@@ -28,7 +28,8 @@ const usable = () => state.files.filter((file) => file.targets.length);
 const note = (text, style = 'text-dark-on-surface-variant') => h('p', { class: `text-body-sm ${style}` }, text);
 const kindOf = (file) => (file.animated ? 'animation' : file.kind);
 
-export function show(root, section, open) {
+export function show(root, section, open, wantedKind) {
+  if (wantedKind) selected = usable().find((file) => kindOf(file) === wantedKind)?.path ?? selected;
   let leave = () => {};
   let needs = ''; // the helper program for what is chosen now
   const top = h('div', { class: 'contents' });
@@ -40,7 +41,7 @@ export function show(root, section, open) {
 
   function draw() {
     const files = usable();
-    top.replaceChildren(heading('File Conversion', files.length ? `${plural(files.length, 'file')} · ${size(files.reduce((sum, file) => sum + file.size, 0))}` : 'Images, animations, video, audio, PDF, documents, ebooks and archives',
+    top.replaceChildren(heading(section.title, files.length ? `${plural(files.length, 'file')} · ${size(files.reduce((sum, file) => sum + file.size, 0))}` : 'Images, animations, video, audio, PDF, documents, ebooks and archives',
       files.length > 0 && button('Clear', () => removeFiles(files.map((file) => file.path))),
       button('Add Files', browseFiles, !files.length)));
     leave();
@@ -85,7 +86,7 @@ export function show(root, section, open) {
     };
 
     async function start(chosen) {
-      if (await request('convert', chosen.map((entry) => entry.path), current(), quality) !== undefined) toast(`${plural(chosen.length, 'file')} queued`);
+      if (await request('convert', chosen.map((entry) => entry.path), current(), quality) !== undefined) started(plural(chosen.length, 'file'));
     }
 
     function drawPanel() {
@@ -99,7 +100,7 @@ export function show(root, section, open) {
       const page = SECTIONS.find((entry) => entry.id === (file.animated ? 'gif' : PAGES[file.kind]));
       panel.replaceChildren(...[
         h('h2', { class: 'font-title text-title-md truncate', title: file.path }, `Convert ${file.name} to`),
-        ...groups.map((group) => h('div', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, group.toUpperCase()),
+        ...groups.map((group) => h('div', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, group),
           tabs(possible.filter((name) => state.conversions[name].group === group).map((name) => [name, state.conversions[name].label]), target, (name) => { wanted[kind] = name; changed(); }))),
         choices && h('div', { class: 'flex flex-col gap-gutter-xs border-t border-dark-outline-variant/40 pt-gutter-md' }, h('span', { class: 'caption' }, title),
           tabs(choices, shown, (value) => { quality = value; changed(); })),
@@ -107,9 +108,9 @@ export function show(root, section, open) {
         quality === 'copy' && about.quality === 'video' && note('Fast and without any loss, but it only works if the new format can hold the picture and sound of this video.'),
         file.kind === 'video' && about.group === 'Animation' && note('The whole video is used. To choose a part of it, open GIF & Animation.'),
         file.kind === 'pdf' && !['Image', 'Ebook'].includes(about.group) && target !== 'txt' && note('The text is put together again from the positions of the letters, so check the result.'),
-        h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: () => start([file]) }, 'Convert'),
-        fitting.length > 1 && h('button', { type: 'button', class: 'btn w-full', onclick: () => start(fitting) }, `Convert All ${fitting.length} Possible Files to ${about.label}`),
-        page && h('button', { type: 'button', class: 'btn w-full', onclick: () => open(page.id, ['document', 'ebook', 'archive', 'pdf'].includes(page.id) ? 'convert' : undefined) }, `More Options in ${page.title}`),
+        actions(h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: () => start([file]) }, `Convert to ${about.label}`),
+        fitting.length > 1 && h('button', { type: 'button', class: 'btn w-full', onclick: () => start(fitting) }, `Convert All ${fitting.length} Files That Can Be ${about.label}`),
+        page && h('button', { type: 'button', class: 'btn w-full', onclick: () => open(page.id, ['document', 'ebook', 'archive', 'pdf'].includes(page.id) ? 'convert' : undefined) }, `More Options in ${page.title}`)),
       ].filter(Boolean));
     }
 

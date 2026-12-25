@@ -1,6 +1,6 @@
 // Split, Compress, Protect and Export: one document at a time, or all with the same options.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started } from '../api.js';
 import { button, change, checkbox, h, iconButton, labelled, plural, select, size } from '../dom.js';
 import { chooser, colorField, group, number, slider, tabs, unfold } from '../edits.js';
 import { fontField } from '../effects.js';
@@ -93,7 +93,7 @@ function tool(root, { changed }, { operation, panel, verb, result }) {
 
   async function start(all) {
     const paths = all ? usable.map((entry) => entry.path) : [file.path];
-    if (await request('submit', operation, paths, values) !== undefined) toast(`${plural(paths.length, 'document')} queued`);
+    if (await request('submit', operation, paths, values) !== undefined) started(plural(paths.length, 'document'));
   }
 
   function drawPanel() {
@@ -129,9 +129,9 @@ export const split = (root, page) => tool(root, page, {
   operation: 'pdf.split',
   verb: (values) => (values.mode === 'extract' ? 'Extract Pages' : values.mode === 'remove' ? 'Remove Pages' : 'Split PDF'),
   panel: (values, set, info) => [
-    labelled('WHAT TO DO', select([['extract', 'Extract pages into one PDF'], ['remove', 'Remove pages'], ['ranges', 'One PDF for each range'], ['every', 'Split at regular intervals']], values.mode, (value) => set('mode', value, true))),
-    values.mode !== 'every' && ranges('PAGES', values, set, 'For example 1-8, 12, 20-'),
-    values.mode === 'every' && number('PAGES PER FILE', values, 'every', (key, value) => set(key, value === '' ? 1 : value), '1'),
+    labelled('What to do', select([['extract', 'Extract pages into one PDF'], ['remove', 'Remove pages'], ['ranges', 'One PDF for each range'], ['every', 'Split at regular intervals']], values.mode, (value) => set('mode', value, true))),
+    values.mode !== 'every' && ranges('Pages', values, set, 'For example 1-8, 12, 20-'),
+    values.mode === 'every' && number('Pages per file', values, 'every', (key, value) => set(key, value === '' ? 1 : value), '1'),
     info.pages.length > 0 && note(`This document has ${plural(info.pages.length, 'page')}. ${['every', 'ranges'].includes(values.mode) ? 'Several files are saved in a folder of their own.' : 'The order you enter is kept.'}`),
     checkbox('Keep bookmarks', values.bookmarks, (value) => set('bookmarks', value)),
     info.encrypted && h('p', { class: 'text-body-sm text-status-paused' }, 'The new files have no password.'),
@@ -147,7 +147,7 @@ export const compress = (root, page) => tool(root, page, {
     checkbox('Make images smaller', values.images, (value) => set('images', value, true)),
     values.images && h('div', { class: 'grid grid-cols-4 gap-gutter-xs' }, PRESETS.map(([dpi, name, text]) =>
       h('button', { type: 'button', class: 'tab !rounded-lg !px-gutter-xs flex flex-col items-center py-gutter-sm', 'aria-pressed': String(values.dpi === dpi), onclick: () => set('dpi', dpi, true) }, h('span', { class: 'font-bold' }, name), h('span', {}, text)))),
-    values.images && slider('IMAGE QUALITY', values, 'quality', [20, 100], set),
+    values.images && slider('Image quality', values, 'quality', [20, 100], set),
     checkbox('Keep title, author and other metadata', values.metadata, (value) => set('metadata', value)),
     note(values.images ? 'Text and drawings always stay sharp. Only images lose detail.' : 'Nothing visible changes, only the structure of the file.'),
     info.signed && h('p', { class: 'text-body-sm text-status-paused' }, 'A digital signature cannot stay valid in a changed document.'),
@@ -161,8 +161,8 @@ export const protect = (root, page) => {
     panel: (values, set, info) => [
       tabs([['protect', 'Protect'], ['unlock', 'Remove protection']], values.mode, (mode) => set('mode', mode, true)),
       ...(values.mode === 'protect' ? [
-        passwordField('PASSWORD TO OPEN', values, 'password'),
-        passwordField('OWNER PASSWORD (FOR RESTRICTIONS)', values, 'owner'),
+        passwordField('Password to open', values, 'password'),
+        passwordField('Owner password (for restrictions)', values, 'owner'),
         checkbox('Allow printing', values.print, (value) => set('print', value)),
         checkbox('Allow copying text and images', values.copy, (value) => set('copy', value)),
         checkbox('Allow changes', values.edit, (value) => set('edit', value)),
@@ -180,10 +180,10 @@ export const convert = (root, page) => tool(root, page, {
   operation: 'pdf.export',
   verb: () => 'Export',
   panel: (values, set) => [
-    labelled('SAVE AS', select([['png', 'PNG images'], ['jpg', 'JPG images'], ['tiff', 'One TIFF with all pages'], ['txt', 'Text'], ['images', 'The images inside the PDF'], ['files', 'Attached files']], values.format, (value) => set('format', value, true))),
-    values.format !== 'files' && ranges('PAGES', values, set, 'All'),
-    ['png', 'jpg', 'tiff'].includes(values.format) && labelled('RESOLUTION', select([[72, '72 DPI (screen)'], [150, '150 DPI'], [300, '300 DPI (print)'], [600, '600 DPI']], values.dpi, (value) => set('dpi', Number(value)))),
-    values.format === 'jpg' && slider('QUALITY', values, 'quality', [10, 100], set),
+    labelled('Save as', select([['png', 'PNG images'], ['jpg', 'JPG images'], ['tiff', 'One TIFF with all pages'], ['txt', 'Text'], ['images', 'The images inside the PDF'], ['files', 'Attached files']], values.format, (value) => set('format', value, true))),
+    values.format !== 'files' && ranges('Pages', values, set, 'All'),
+    ['png', 'jpg', 'tiff'].includes(values.format) && labelled('Resolution', select([[72, '72 DPI (screen)'], [150, '150 DPI'], [300, '300 DPI (print)'], [600, '600 DPI']], values.dpi, (value) => set('dpi', Number(value)))),
+    values.format === 'jpg' && slider('Quality', values, 'quality', [10, 100], set),
     values.format === 'txt' && note('Takes out the text of the document. For scanned pages, use Text Recognition.'),
     ['png', 'jpg', 'images', 'files'].includes(values.format) && note('Several files are saved in a folder of their own.'),
   ].filter(Boolean),
@@ -206,21 +206,21 @@ export const stamp = (root, page) => tool(root, page, {
       group('Numbers & Texts', texts.some((key) => values[key]), ...ROWS.map(line),
         note('These are replaced: {page} {pages} {title} {file} {date}'),
         h('div', { class: 'flex flex-wrap gap-gutter-xs' }, [['Only Number', '{page}'], ['1 / 9', '{page} / {pages}'], ['Page 1 of 9', 'Page {page} of {pages}'], ['None', '']].map(([name, text]) => button(name, () => set('bottom_center', text, true)))),
-        h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('FIRST NUMBER', values, 'start', (key, value) => set(key, value === '' ? 1 : value)),
-          labelled('NUMBERS AS', select([['1', '1, 2, 3'], ['i', 'i, ii, iii'], ['I', 'I, II, III']], values.numbers, (value) => set('numbers', value))),
-          number('SIZE (PT)', values, 'size', (key, value) => { if (value >= 2) set(key, value); }), number('DISTANCE TO EDGE (MM)', values, 'margin', set)),
+        h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('First number', values, 'start', (key, value) => set(key, value === '' ? 1 : value)),
+          labelled('Numbers as', select([['1', '1, 2, 3'], ['i', 'i, ii, iii'], ['I', 'I, II, III']], values.numbers, (value) => set('numbers', value))),
+          number('Size (pt)', values, 'size', (key, value) => { if (value >= 2) set(key, value); }), number('Distance to edge (mm)', values, 'margin', set)),
         fontField(values, 'font', set), colorField('Colour', values, 'color', set)),
       group('Watermark', marked,
         tabs([['none', 'None'], ['text', 'Text'], ['image', 'Picture']], values.mark, (value) => set('mark', value, true)),
-        values.mark === 'text' && labelled('TEXT', h('textarea', { class: 'field', rows: 2, maxlength: 500, value: values.mark_text, oninput: (event) => set('mark_text', event.target.value) })),
+        values.mark === 'text' && labelled('Text', h('textarea', { class: 'field', rows: 2, maxlength: 500, value: values.mark_text, oninput: (event) => set('mark_text', event.target.value) })),
         values.mark === 'text' && fontField(values, 'mark_font', set),
         values.mark === 'text' && colorField('Colour', values, 'mark_color', set),
         values.mark === 'image' && chooser('image', values, 'mark_image', set),
-        ...(marked ? [slider('WIDTH', values, 'mark_size', [5, 100], set), slider('ANGLE', values, 'mark_angle', [-180, 180], set, '°'), slider('OPACITY', values, 'mark_opacity', [1, 100], set),
+        ...(marked ? [slider('Width', values, 'mark_size', [5, 100], set), slider('Angle', values, 'mark_angle', [-180, 180], set, '°'), slider('Opacity', values, 'mark_opacity', [1, 100], set),
           checkbox('Repeat over the whole page', values.mark_tile, (value) => set('mark_tile', value)),
           checkbox('Behind the content', values.mark_below, (value) => set('mark_below', value)),
           values.mark_below && note('Scans and pages with a background cover everything behind them.')] : [])),
-      ranges('PAGES', values, set, 'All, or for example 2-'),
+      ranges('Pages', values, set, 'All, or for example 2-'),
     ];
   },
 });

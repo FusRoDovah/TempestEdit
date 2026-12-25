@@ -1,9 +1,9 @@
 // GIF & Animation: choose a source, edit its frames, export to any animated format.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started, toast } from '../api.js';
 import { arrange } from '../arrange.js';
 import { brushTool } from '../brush.js';
-import { button, change, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
+import { actions, button, change, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
 import { cropTool, defaults, tabs, unfold } from '../edits.js';
 import { keeper } from '../effects.js';
 import { engineCard } from '../engine.js';
@@ -28,6 +28,7 @@ let options = null;
 let project = null;
 let source = null; // the video or image whose use is being chosen
 let section = 'save';
+let wish = 'save'; // the options to begin with, chosen on the start page
 const seconds = (ms) => `${(ms / 1000).toFixed(2)} s`;
 
 /** Offer this file on the next visit, unless an animation is being edited. */
@@ -35,7 +36,13 @@ export function use(file) {
   if (!project) source = file;
 }
 
-export function show(root) {
+export function show(root, _section, _open, wanted) {
+  // wanted: 'video' to make a GIF from one, or the options to begin with
+  const only = (files) => (!project && files.length === 1 ? files[0] : null);
+  const direct = wanted && wanted !== 'video' ? only(state.files.filter((file) => file.animated)) : null;
+  if (wanted === 'video') source = only(state.files.filter((file) => file.kind === 'video')) ?? source;
+  else if (wanted) section = wanted;
+  wish = wanted && wanted !== 'video' ? wanted : 'save';
   let leave = () => {};
   let here = true;
   const go = (name) => {
@@ -50,7 +57,8 @@ export function show(root) {
     source = file;
     go(origin());
   };
-  go(project ? 'editor' : origin());
+  go(project ? 'editor' : direct ? 'start' : origin());
+  if (direct) pick(direct); // there is nothing to choose
   return () => { here = false; leave(); };
 }
 
@@ -73,7 +81,7 @@ async function open(go, files, part, more = {}) {
   opened.history = []; // adding the files is not a step to undo
   project = opened;
   options = { ...fresh(), loops: opened.loops, ...more };
-  section = more.motion ? 'time' : 'save';
+  section = more.motion ? 'time' : wish;
   if (more.motion) unfold('Motion');
   go('editor');
 }
@@ -380,7 +388,7 @@ function editor(root, { go }) {
         Object.assign(values, time ? { time, from: 0, to: Math.ceil(project.length / 10) / 100 } : { time, from: 1, to: project.frames.length });
         draw();
       }),
-      field('FROM', 'from', values.time ? 0.01 : 1), field('TO', 'to', values.time ? 0.01 : 1), field('EVERY', 'every', 1),
+      field('From', 'from', values.time ? 0.01 : 1), field('To', 'to', values.time ? 0.01 : 1), field('Every', 'every', 1),
       button('Select', () => {
         const [from, to] = values.time ? project.between(values.from * 1000, values.to * 1000) : [values.from, values.to];
         project.pick(Math.max(1, Math.round(from)), to, Math.max(1, Math.round(values.every)));
@@ -446,18 +454,18 @@ function editor(root, { go }) {
           render();
           brush.draw();
         } }),
-      h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, 'Save'),
-      others > 1 && singleSource() ? h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side, without your changes to single frames', onclick: () => saveAll() }, `Save All ${others} Animations Like This`) : '');
+      actions(h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, 'Save'),
+      others > 1 && singleSource() ? h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side, without your changes to single frames', onclick: () => saveAll() }, `Save All ${others} Animations Like This`) : ''));
     page.scrollTop = scrolled;
   }
 
   async function save() {
-    if (await request('submit', OPERATION, [project.clips[0].path], { ...options, ...project.recipe() }) !== undefined) toast('Queued');
+    if (await request('submit', OPERATION, [project.clips[0].path], { ...options, ...project.recipe() }) !== undefined) started('your file');
   }
 
   async function saveAll() {
     const files = moving().filter((file) => file.animated).map((file) => file.path);
-    if (await request('submit', OPERATION, files, options) !== undefined) toast(`${plural(files.length, 'animation')} queued`);
+    if (await request('submit', OPERATION, files, options) !== undefined) started(plural(files.length, 'animation'));
   }
 
   // Inserting other files
@@ -526,10 +534,10 @@ function factsTable(facts) {
   return h('div', { class: 'w-full h-full overflow-y-auto bg-dark-surface-container-low p-gutter-lg flex flex-col gap-gutter-md' },
     facts.damaged && h('p', { class: 'text-status-error text-body-sm' }, 'The file is damaged or ends too early. Saving it here repairs it.'),
     h('div', { class: 'grid grid-cols-2 gap-gutter-sm' },
-      line('VERSION', `GIF${facts.version}`), line('SIZE', `${facts.width} × ${facts.height} px`),
-      line('FILE', size(facts.size)), line('FRAMES', facts.count),
-      line('LENGTH', seconds(facts.length)), line('AVERAGE', facts.length ? `${(facts.count * 1000 / facts.length).toFixed(1)} fps` : '–'),
-      line('PLAYS', facts.plays === 0 ? 'forever' : `${facts.plays} ×`), line('SHARED COLOURS', facts.colors.length || 'none')),
+      line('Version', `GIF${facts.version}`), line('Size', `${facts.width} × ${facts.height} px`),
+      line('File', size(facts.size)), line('Frames', facts.count),
+      line('Length', seconds(facts.length)), line('Average', facts.length ? `${(facts.count * 1000 / facts.length).toFixed(1)} fps` : '–'),
+      line('Plays', facts.plays === 0 ? 'forever' : `${facts.plays} ×`), line('Shared colours', facts.colors.length || 'none')),
     facts.comments.length > 0 && h('p', { class: 'text-body-sm' }, `Comment: ${facts.comments.join(' · ')}`),
     facts.colors.length > 0 && h('div', { class: 'flex flex-wrap' }, facts.colors.map((color) => h('span', { class: 'w-4 h-4', title: color, style: `background:${color}` }))),
     h('table', { class: 'w-full font-mono text-mono-sm tabular-nums text-left' },

@@ -28,7 +28,7 @@ const MOTIONS = [['none', 'None'], ['flag', 'Waving flag'], ['zoom_in', 'Zoom in
   ['black', 'Flash black'], ['squash', 'Squash and stretch'], ['swirl', 'Swirl'], ['bulge', 'Bulge'], ['pixelate', 'Pixelate'],
   ['glitch', 'Glitch']];
 const WITHOUT_STRENGTH = ['spin', 'spin_back', 'left', 'right', 'up', 'down', 'hue', 'negative'];
-const SECTIONS = [['save', 'Save'], ['time', 'Time'], ['picture', 'Picture'], ['effects', 'Effects'], ['layers', 'Layers']];
+const SECTIONS = [['save', 'Format'], ['time', 'Time'], ['picture', 'Picture'], ['effects', 'Effects'], ['layers', 'Layers']];
 
 const pair = (...children) => h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, ...children);
 const hint = (text) => h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, text);
@@ -41,25 +41,25 @@ function save(options, set) {
   const sheet = format.endsWith('-sheet');
   const choose = (text, key, choices, redraw) => labelled(text, select(choices, options[key], (value) => set(key, value, redraw)));
   return [
-    WITH_QUALITY.includes(format) && slider('QUALITY', options, 'quality', [10, 100], set),
-    gif && slider('COLOURS', options, 'colors', [2, 255], set, ''),
-    gif && options.palette === 'shared' && slider('LOSSY COMPRESSION', options, 'lossy', [0, 100], set),
-    (gif || array) && choose('DITHERING', 'dither', DITHERS),
-    array && choose('PIXELS', 'bitmap', [['mono', 'Black and white (1 bit)'], ['gray', '16 shades of grey (4 bit)'], ['color', 'Colour (RGB565)']], true),
-    mono && choose('ORDER OF THE BITS', 'bit_order', [['horizontal', 'Rows, first pixel in the high bit'],
+    WITH_QUALITY.includes(format) && slider('Quality', options, 'quality', [10, 100], set),
+    gif && slider('Colours', options, 'colors', [2, 255], set, ''),
+    gif && options.palette === 'shared' && slider('Lossy compression', options, 'lossy', [0, 100], set),
+    (gif || array) && choose('Dithering', 'dither', DITHERS),
+    array && choose('Pixels', 'bitmap', [['mono', 'Black and white (1 bit)'], ['gray', '16 shades of grey (4 bit)'], ['color', 'Colour (RGB565)']], true),
+    mono && choose('Order of the bits', 'bit_order', [['horizontal', 'Rows, first pixel in the high bit'],
       ['vertical', 'Columns of 8 (SSD1306)'], ['xbm', 'Rows, first pixel in the low bit (XBM)']]),
-    mono && slider('THRESHOLD', options, 'threshold', [0, 100], set),
-    sheet && pair(number('COLUMNS', options, 'sheet_columns', set), number('GAP (PX)', options, 'sheet_gap', set)),
+    mono && slider('Threshold', options, 'threshold', [0, 100], set),
+    sheet && pair(number('Columns', options, 'sheet_columns', set), number('Gap (px)', options, 'sheet_gap', set)),
     sheet && hint('0 columns make the sheet about square.'),
     sheet && checkbox('Gap around the outside too', options.sheet_edge, (value) => set('sheet_edge', value)),
-    WITH_LOOP.includes(format) && number('HOW OFTEN IT PLAYS (0 = FOREVER)', options, 'loops', set),
+    WITH_LOOP.includes(format) && number('How often it plays (0 = forever)', options, 'loops', set),
     group('Fewer Frames', options.every > 1 || options.dedupe,
-      labelled('FRAMES', select([[1, 'Keep all'], [2, 'Every 2nd (smaller file)'], [3, 'Every 3rd'], [4, 'Every 4th'], [5, 'Every 5th'], [10, 'Every 10th']],
+      labelled('Frames', select([[1, 'Keep all'], [2, 'Every 2nd (smaller file)'], [3, 'Every 3rd'], [4, 'Every 4th'], [5, 'Every 5th'], [10, 'Every 10th']],
         options.every, (value) => set('every', Number(value)))),
       checkbox('Join equal frames', options.dedupe, (value) => set('dedupe', value, true)),
-      options.dedupe && slider('HOW DIFFERENT THEY MAY BE', options, 'dedupe_fuzz', [0, 30], set)),
+      options.dedupe && slider('How different they may be', options, 'dedupe_fuzz', [0, 30], set)),
     gif && group('Structure of the GIF', options.palette !== 'shared' || options.full,
-      choose('COLOUR TABLES', 'palette', [['shared', 'One for all frames (smaller)'], ['frame', 'One for every frame (more colours)']], true),
+      choose('Colour tables', 'palette', [['shared', 'One for all frames (smaller)'], ['frame', 'One for every frame (more colours)']], true),
       checkbox('Store every frame completely', options.full, (value) => set('full', value)),
       hint('Complete frames make the file larger, but help if a program or display shows the animation wrongly.')),
     !['mp4', 'mov', 'jpg-zip', 'bmp-zip', 'jpg-sheet', 'c-array'].includes(format)
@@ -74,23 +74,23 @@ function time(options, set, still) {
     checkbox('Play backwards', options.reverse, (value) => set('reverse', value)),
     checkbox('Forwards, then backwards', options.boomerang, (value) => set('boomerang', value, true)),
     options.boomerang && checkbox('Show the first and last frame twice', options.boomerang_ends, (value) => set('boomerang_ends', value)),
-    slider('SPEED', options, 'speed', [10, 400], set),
-    pair(number('TOTAL LENGTH (MS)', options, 'total_ms', set), number('REPEAT IN THE FILE', options, 'repeat', set)),
+    slider('Speed', options, 'speed', [10, 400], set),
+    pair(number('Total length (ms)', options, 'total_ms', set), number('Repeat in the file', options, 'repeat', set)),
     hint('A total length replaces the speed; 0 switches it off.'),
-    number('HOLD THE LAST FRAME LONGER (MS)', options, 'hold', set),
+    number('Hold the last frame longer (ms)', options, 'hold', set),
     group('Motion', options.motion !== 'none',
-      labelled('MOVE THE WHOLE PICTURE', select(MOTIONS, options.motion, (value) => set('motion', value, true))),
+      labelled('Move the whole picture', select(MOTIONS, options.motion, (value) => set('motion', value, true))),
       ...(options.motion === 'none' ? [] : [
-        !WITHOUT_STRENGTH.includes(options.motion) && slider('STRENGTH', options, 'motion_amount', [1, 100], set),
-        slider('ROUNDS', options, 'motion_rounds', [1, 20], set, ''),
-        still && pair(number('FRAMES', options, 'motion_frames', set), number('MS PER FRAME', options, 'motion_ms', set)),
+        !WITHOUT_STRENGTH.includes(options.motion) && slider('Strength', options, 'motion_amount', [1, 100], set),
+        slider('Rounds', options, 'motion_rounds', [1, 20], set, ''),
+        still && pair(number('Frames', options, 'motion_frames', set), number('Time per frame (ms)', options, 'motion_ms', set)),
         hint('The tab “Result” shows the movement.')])),
     group('Transition between Frames', Number(options.crossfade) > 0,
-      labelled('KIND', select(TRANSITIONS, options.transition, (value) => set('transition', value))),
-      pair(number('LENGTH (MS)', options, 'crossfade', set), number('STEPS', options, 'crossfade_steps', set)),
+      labelled('Kind', select(TRANSITIONS, options.transition, (value) => set('transition', value))),
+      pair(number('Length (ms)', options, 'crossfade', set), number('Steps', options, 'crossfade_steps', set)),
       checkbox('Also from the last to the first frame', options.crossfade_loop, (value) => set('crossfade_loop', value))),
     group('Fade', Number(options.fade_in) > 0 || Number(options.fade_out) > 0,
-      pair(number('FADE IN (MS)', options, 'fade_in', set), number('FADE OUT (MS)', options, 'fade_out', set)),
+      pair(number('Fade in (ms)', options, 'fade_in', set), number('Fade out (ms)', options, 'fade_out', set)),
       colorField('Background colour', options, 'background', set)),
   ];
 }
@@ -103,9 +103,9 @@ export function optionPanel(context) {
     time: () => time(options, set, context.still),
     picture: () => [...editGroups(options, set, context.crop).slice(0, 2), ...effectGroups(options, set, state.defaults.animation, context.protect)[0],
       group('Frames of Different Sizes', options.mixed !== 'fit' || options.first_behind,
-        labelled('FRAMES THAT ARE NOT LIKE THE FIRST', select([['fit', 'Fit in'], ['fill', 'Fill and cut off'], ['stretch', 'Stretch'], ['original', 'Keep their size']],
+        labelled('Frames that are not like the first', select([['fit', 'Fit in'], ['fill', 'Fill and cut off'], ['stretch', 'Stretch'], ['original', 'Keep their size']],
           options.mixed, (value) => set('mixed', value))),
-        labelled('POSITION', select(PLACES, options.align, (value) => set('align', value))),
+        labelled('Position', select(PLACES, options.align, (value) => set('align', value))),
         checkbox('First frame as background', options.first_behind, (value) => set('first_behind', value)))],
     effects: () => [editGroups(options, set, context.crop)[2], ...effectGroups(options, set, state.defaults.animation, context.protect)[1]],
     layers: () => layerPanel(context.layers, context.layersChanged),
@@ -114,7 +114,7 @@ export function optionPanel(context) {
   sections.classList.replace('flex-wrap', 'justify-between');
   for (const tab of sections.children) tab.classList.add('!px-2');
   return [
-    labelled('SAVE AS', select(FORMATS, options.format, (value) => set('format', value, true))),
+    labelled('Save as', select(FORMATS, options.format, (value) => set('format', value, true))),
     sections,
     ...content[section](),
   ].filter(Boolean);

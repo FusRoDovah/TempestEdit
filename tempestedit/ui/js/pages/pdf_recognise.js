@@ -1,6 +1,6 @@
 // Text Recognition: scans and photos become searchable PDF files or plain text.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started, toast } from '../api.js';
 import { button, checkbox, h, labelled, plural, select } from '../dom.js';
 import { state } from '../state.js';
 import { about, pdfs, withFile } from './pdf_files.js';
@@ -21,7 +21,7 @@ function panel(file, changed) {
   let problem = '';
 
   async function start(paths, word) {
-    if (await request('submit', 'pdf.ocr', paths, { ...options }) !== undefined) toast(`${plural(paths.length, word)} queued`);
+    if (await request('submit', 'pdf.ocr', paths, { ...options }) !== undefined) started(plural(paths.length, word));
   }
 
   async function load() {
@@ -43,12 +43,12 @@ function panel(file, changed) {
     const ready = Boolean(known?.languages.length);
     element.replaceChildren(...[
       problem && h('p', { class: 'text-body-sm text-status-error' }, problem),
-      ready && labelled('LANGUAGE OF THE TEXT', select(known.languages, options.language, (value) => { options.language = value; changed(); })),
+      ready && labelled('Language of the text', select(known.languages, options.language, (value) => { options.language = value; changed(); })),
       known && !ready && h('p', { class: 'text-body-sm text-status-paused' }, 'Windows has no language for text recognition yet.'),
       known && h('div', { class: 'flex flex-wrap items-center gap-gutter-sm' }, button('Add Languages', () => request('ocr_settings')), button('Check Again', load)),
       known && note('The recognition is part of Windows and works offline. It can read the languages that are installed in the Windows settings.'),
-      labelled('SAVE AS', select([['pdf', 'PDF that can be searched'], ['txt', 'Text']], options.format, (value) => { options.format = value; draw(); })),
-      file && labelled('PAGES', h('input', { type: 'text', class: 'field', value: options.ranges, placeholder: 'All', oninput: (event) => { options.ranges = event.target.value; } })),
+      labelled('Save as', select([['pdf', 'PDF that can be searched'], ['txt', 'Text']], options.format, (value) => { options.format = value; draw(); })),
+      file && labelled('Pages', h('input', { type: 'text', class: 'field', value: options.ranges, placeholder: 'All', oninput: (event) => { options.ranges = event.target.value; } })),
       checkbox('Find pages that are sideways or upside down', options.turn, (value) => { options.turn = value; }),
       note(options.format === 'pdf' ? 'The pages keep their look, only turned ones are set upright. Pages that already have text stay as they are.' : 'Text that is already in the document is used as it is.'),
       file && h('button', { type: 'button', class: 'btn btn-primary w-full', disabled: !ready, onclick: () => start([file.path], 'document') }, 'Recognise Text'),
@@ -129,7 +129,7 @@ export function recognise(root, page) {
     return {
       element: [h('div', { class: 'lg:col-span-8 flex flex-col gap-gutter-md min-w-0' },
         h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' }, h('div', { class: 'flex flex-wrap items-center gap-gutter-md' }, status, view.bar), view.problem, view.frame),
-        h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' }, h('div', { class: 'flex items-center justify-between' }, h('span', { class: 'caption' }, 'TEXT OF THIS PAGE'), button('Copy', copy)), text)), side.element],
+        h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-sm' }, h('div', { class: 'flex items-center justify-between' }, h('span', { class: 'caption' }, 'Text of this page'), button('Copy', copy)), text)), side.element],
       stop() { alive = false; side.stop(); view.stop(); },
     };
   }, (file) => about(file).access === 'open');

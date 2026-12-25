@@ -3,6 +3,7 @@
 import { call, request, toast } from './api.js';
 import { SECTIONS } from './catalog.js';
 import { h, icon } from './dom.js';
+import { focus } from './edits.js';
 import * as archive from './pages/archive.js';
 import * as audio from './pages/audio.js';
 import * as batch from './pages/batch.js';
@@ -27,9 +28,11 @@ const $ = (id) => document.getElementById(id);
 let current = null;
 let leave = () => {};
 
-/** Every page has show(root, section, open, part) and may return a function that cleans up. */
-export function open(id, part) {
+/** Every page has show(root, section, open, part) and may return a function that cleans up.
+    `group` is the group of options to unfold, see catalog.js. */
+export function open(id, part, group) {
   if (id === current) return;
+  if (group !== undefined) focus(...[group].flat());
   current = id;
   leave();
   const page = $('page');
@@ -43,20 +46,21 @@ export function open(id, part) {
 function drawNavigation() {
   const active = state.jobs.filter((job) => ['queued', 'running'].includes(job.state)).length;
   const focused = document.activeElement?.dataset?.page;
-  $('nav').replaceChildren(...SECTIONS.map((section) => h('button', {
+  $('nav').replaceChildren(...SECTIONS.flatMap((section, index) => [section.area && section.area !== SECTIONS[index - 1].area
+    && h('span', { class: 'px-gutter-md pt-gutter-md pb-gutter-xs text-label-sm text-dark-outline' }, section.area), h('button', {
     type: 'button',
     'data-page': section.id,
     'aria-current': section.id === current ? 'page' : null,
     onclick: () => open(section.id),
-    class: 'flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-pill text-left transition-colors duration-state-change '
+    class: 'flex items-center gap-gutter-sm px-gutter-md py-1.5 rounded-pill text-left transition-colors duration-state-change '
       + (section.id === current ? 'bg-dark-secondary-container text-dark-on-secondary-container'
         : 'hover:bg-dark-surface-container hover:text-dark-on-surface '
           + (!PAGES[section.id] ? 'text-dark-outline' : 'text-dark-on-surface-variant')),
   }, icon(section.icon, 'text-headline-md'),
-  h('span', { class: 'text-label-lg flex-1 truncate' }, section.title),
+  h('span', { class: 'text-label-lg flex-1 truncate' }, section.label ?? section.title),
   !PAGES[section.id] && h('span', { class: 'font-mono text-mono-sm text-dark-outline' }, 'soon'),
   section.id === 'batch' && active > 0
-    && h('span', { class: 'font-mono text-mono-sm status-accent-text' }, String(active)))));
+    && h('span', { class: 'font-mono text-mono-sm status-accent-text' }, String(active)))]).filter(Boolean));
   if (focused) $('nav').querySelector(`[data-page="${focused}"]`)?.focus();
 }
 
@@ -85,7 +89,6 @@ async function poll() {
       state.jobs = jobs;
       const busy = jobs.some((job) => ['queued', 'running'].includes(job.state));
       $('app-shell').dataset.busy = String(busy);
-      $('output-state').textContent = busy ? 'WORKING' : 'READY';
       changed('jobs');
     }
     for (const event of events) {
@@ -99,7 +102,11 @@ async function poll() {
         // Files dropped on a page that has no use for them are sorted on the start page.
         if (event.page && PAGES[event.page]) open(event.page);
         else if (!['home', 'image', 'gif', 'pdf', 'video', 'audio', 'document', 'ebook', 'archive', 'convert'].includes(current)) open('home');
-      } else toast(event.text, event.kind === 'error');
+      } else {
+        toast(event.text, event.kind === 'error', event.job && (event.kind === 'success'
+          ? { label: 'Show in Folder', run: () => request('show_output', event.job) }
+          : current !== 'batch' && { label: 'See What Happened', run: () => open('batch') }));
+      }
     }
   } finally {
     setTimeout(poll, 300);

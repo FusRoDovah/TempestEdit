@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Easier to use**
+
+- Home asks what you want to do with the files you added, and offers what fits to each kind. The tools are sorted by kind,
+  with the most used ones first, and the search still finds all of them
+- A tool opens where its options are, for example “Resize” at the size. If there is only one GIF, video or sound file, it is
+  opened at once
+- The navigation is shorter and in groups. “File Conversion” is now “Convert Files”, and “Batch Processing” is “Queue”
+- When something is finished, “Show in Folder” leads to it. When something failed, the queue shows the reason at once
+- The button to save stays in sight in Images, GIF & Animation, Video, Audio and Convert Files
+- Images: rarely used options are together under “More Effects”. PDF: the tabs are in groups
+- Labels are easier to read, and only the main button of a page is bright
+
 ## 1.6.0
 
 **New**

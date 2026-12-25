@@ -52,10 +52,10 @@
         </div>
       </div>
       <nav id="nav" aria-label="TempestEdit navigation" class="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5 -mr-gutter-sm pr-gutter-sm"></nav>
-      <button id="output-card" type="button" title="Open the output folder" class="p-gutter-md rounded-xl bg-dark-surface-container-low border border-dark-outline-variant/40 hover:border-status-downloading/60 flex flex-col gap-gutter-xs text-left">
-        <span class="w-full flex items-center justify-between font-mono text-mono-sm">
-          <span class="text-dark-on-surface-variant">Output</span>
-          <span id="output-state" class="text-status-complete">READY</span>
+      <button id="output-card" type="button" title="Open the output folder" class="p-gutter-sm px-gutter-md rounded-xl bg-dark-surface-container-low border border-dark-outline-variant/40 hover:border-status-downloading/60 flex flex-col gap-gutter-xs text-left">
+        <span class="w-full flex items-center justify-between text-body-sm">
+          <span class="text-dark-on-surface-variant">Results are saved in</span>
+          <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant" aria-hidden="true">folder_open</span>
         </span>
         <span id="output-path" class="w-full font-mono text-mono-sm text-dark-outline truncate"></span>
       </button>
@@ -69,9 +69,10 @@
       <div class="px-gutter-xl py-gutter-lg rounded-xl border-2 border-dashed border-status-downloading bg-dark-surface-container font-headline text-headline-lg">Drop to add files</div>
     </div>
 
-    <div id="toast" role="status" hidden class="fixed bottom-6 right-6 z-50 max-w-md flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-high border shadow-lg">
+    <div id="toast" role="status" hidden class="fixed bottom-6 left-72 z-50 max-w-md flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-xl bg-dark-surface-container-high border shadow-lg">
       <span id="toast-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true"></span>
-      <span id="toast-text" class="text-body-md"></span>
+      <span id="toast-text" class="text-body-md min-w-0 break-words"></span>
+      <button id="toast-action" type="button" hidden class="btn shrink-0"></button>
     </div>
   </div>
   <script type="module" src="js/main.js"></script>

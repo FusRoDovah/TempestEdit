@@ -28,19 +28,27 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 [aria-current="page"] .material-symbols-outlined { font-variation-settings: 'FILL' 1; }
 
+.chevron { transition: transform 120ms; }
+details[open] > summary .chevron { transform: rotate(180deg); }
+
 @layer components {
   .card { @apply rounded-xl bg-dark-surface-container/90 border border-dark-outline-variant/40; }
-  .btn { @apply inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-pill border border-dark-outline-variant/50 bg-dark-surface-container font-mono text-mono-sm text-dark-on-surface transition-colors duration-state-change; }
+  .btn { @apply inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-pill border border-dark-outline-variant/50 bg-dark-surface-container font-label text-btn text-dark-on-surface transition-colors duration-state-change; }
   .btn:not(:disabled):hover { @apply bg-dark-surface-container-high; }
   .btn-primary { @apply px-gutter-lg border-transparent bg-dark-primary-container text-dark-on-primary-container font-bold; }
   .btn-primary:not(:disabled):hover { @apply bg-dark-primary; }
   .btn-icon { @apply w-8 h-8 p-0 shrink-0 bg-dark-surface-container-high text-dark-on-surface-variant; }
-  .field { @apply w-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 font-mono text-mono-sm text-dark-on-surface; }
+  .field { @apply w-full rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/60 font-body text-btn text-dark-on-surface; }
   .field:focus { @apply border-status-downloading ring-0; }
-  .caption { @apply font-mono text-mono-sm text-dark-on-surface-variant; }
+  .caption { @apply font-body text-body-sm tabular-nums text-dark-on-surface-variant; }
   .chip { @apply px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high font-mono text-mono-sm shrink-0; }
-  .tab { @apply px-gutter-md py-gutter-xs rounded-pill bg-dark-surface-container border border-dark-outline-variant/50 text-dark-on-surface-variant font-mono text-mono-sm; }
-  .tab[aria-pressed="true"] { @apply bg-dark-primary-container border-transparent text-dark-on-primary-container font-bold; }
+  .tab { @apply px-gutter-md py-gutter-xs rounded-pill bg-dark-surface-container border border-dark-outline-variant/50 text-dark-on-surface-variant font-label text-btn; }
+  .tab:hover { @apply text-dark-on-surface border-dark-outline; }
+  /* Not as bright as .btn-primary: there is one main action on a page, and a chosen tab is none. */
+  .tab[aria-pressed="true"] { @apply bg-dark-secondary-container border-status-downloading/60 text-dark-on-secondary-container; }
+  /* For panels with p-gutter-lg: a foot that stays in sight */
+  .actions { @apply sticky bottom-0 z-10 -mx-gutter-lg -mb-gutter-lg px-gutter-lg py-gutter-md flex flex-col gap-gutter-sm rounded-b-xl border-t border-dark-outline-variant/40 bg-dark-surface-container; }
+  .actions .btn { @apply w-full; }
   .check { @apply rounded-check border-dark-outline-variant bg-dark-surface-container text-status-downloading focus:ring-0 focus:ring-offset-0; }
 }
 

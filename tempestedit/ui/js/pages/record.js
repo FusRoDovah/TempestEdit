@@ -64,13 +64,13 @@ export function show(root, section, open) {
     start.disabled = !waiting && ((options.what === 'area' && !picture) || (options.what === 'window' && !options.window));
     panel.replaceChildren(...[
       tabs([['screen', 'Monitor'], ['window', 'Window'], ['area', 'Area']], options.what, (key) => { set('what', key, true); if (key === 'window') refresh(); }),
-      options.what !== 'window' && monitors.length > 1 && labelled('MONITOR', select(monitors, options.screen, (value) => { picture = null; set('screen', Number(value), true); })),
-      options.what === 'window' && (sources.windows.length ? labelled('WINDOW', select(sources.windows.map((entry) => [entry.id, entry.title.slice(0, 80)]), options.window, (value) => set('window', Number(value), true)))
+      options.what !== 'window' && monitors.length > 1 && labelled('Monitor', select(monitors, options.screen, (value) => { picture = null; set('screen', Number(value), true); })),
+      options.what === 'window' && (sources.windows.length ? labelled('Window', select(sources.windows.map((entry) => [entry.id, entry.title.slice(0, 80)]), options.window, (value) => set('window', Number(value), true)))
         : hint('No other window is open.')),
       options.what === 'window' && button('Look for Windows Again', refresh),
       options.what === 'area' && picture && button('New Picture of the Monitor', look),
-      labelled('FRAMES PER SECOND', select([[10, '10 (for GIFs)'], [15, '15 (for GIFs)'], [20, '20'], [25, '25'], [30, '30 (normal)'], [60, '60 (very smooth)']], options.fps, (value) => set('fps', Number(value)))),
-      labelled('LENGTH', select(LENGTHS, options.seconds, (value) => set('seconds', Number(value)))),
+      labelled('Frames per second', select([[10, '10 (for GIFs)'], [15, '15 (for GIFs)'], [20, '20'], [25, '25'], [30, '30 (normal)'], [60, '60 (very smooth)']], options.fps, (value) => set('fps', Number(value)))),
+      labelled('Length', select(LENGTHS, options.seconds, (value) => set('seconds', Number(value)))),
       checkbox('Show the mouse', options.mouse, (value) => set('mouse', value)),
       sources.sound.system && checkbox('Record what the computer plays', options.system, (value) => set('system', value)),
       sources.sound.microphone && checkbox('Record the microphone', options.microphone, (value) => set('microphone', value)),

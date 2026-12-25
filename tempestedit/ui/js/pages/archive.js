@@ -39,8 +39,8 @@ function entries() {
   return [...found.values()];
 }
 
-async function start(operation, paths, options, done) {
-  if (await request('submit', operation, paths, options) !== undefined) toast(done);
+async function start(operation, paths, options, what) {
+  if (await request('submit', operation, paths, options) !== undefined) started(what);
 }
 
 /** Archives whose password is known use their own, all others the one that was entered last. */
@@ -50,7 +50,7 @@ async function extractAll(files, password) {
     const key = passwords[path] ?? password;
     groups.set(key, [...(groups.get(key) ?? []), path]);
   }
-  for (const [key, paths] of groups) await start('archive.extract', paths, { password: key }, `${plural(files.length, 'archive')} queued`);
+  for (const [key, paths] of groups) await start('archive.extract', paths, { password: key }, `${plural(files.length, 'archive')}`);
 }
 
 export function show(root, section, open, wanted) {
@@ -82,10 +82,10 @@ export function show(root, section, open, wanted) {
 
   /** Format, strength and password are the same for new and converted archives. */
   const packing = (options, secret, redraw) => [
-    labelled('FORMAT', select(state.archiveTargets.map((name) => [name, NAMES[name]]), options.format, (value) => { options.format = value; redraw(); })),
-    options.format !== 'tar' && h('div', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, 'COMPRESSION'),
+    labelled('Format', select(state.archiveTargets.map((name) => [name, NAMES[name]]), options.format, (value) => { options.format = value; redraw(); })),
+    options.format !== 'tar' && h('div', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, 'Compression'),
       tabs([...(PROTECTED.includes(options.format) ? [['store', 'None']] : []), ['fast', 'Fast'], ['normal', 'Normal'], ['best', 'Best']], options.level, (value) => { options.level = value; redraw(); })),
-    PROTECTED.includes(options.format) && passwordField(secret === 'password' ? 'PASSWORD (OPTIONAL)' : 'NEW PASSWORD (OPTIONAL)', options, secret),
+    PROTECTED.includes(options.format) && passwordField(secret === 'password' ? 'Password (optional)' : 'New password (optional)', options, secret),
     options.format === '7z' && checkbox('Also hide the file names (with a password)', options.hide_names, (value) => { options.hide_names = value; }),
     options.format === 'zip' && note('With a password, the content is encrypted with AES-256. Windows Explorer may not open such ZIP files; 7-Zip, WinRAR and TempestEdit do.'),
   ];
@@ -104,13 +104,13 @@ export function show(root, section, open, wanted) {
       const options = () => ({ ...tidy(create), part: PROTECTED.includes(create.format) ? create.part : '', without });
       panel.replaceChildren(...[
         ...packing(create, 'password', drawPanel),
-        !one && labelled('NAME', h('input', { type: 'text', class: 'field', value: create.name, placeholder: given.length === 1 ? 'Like the file or folder' : 'Like the folder of the files', oninput: (event) => { create.name = event.target.value; } })),
-        PROTECTED.includes(create.format) && number('SPLIT INTO PARTS OF (MB)', create, 'part', (key, value) => { create[key] = value; }, 'Do not split'),
+        !one && labelled('Name', h('input', { type: 'text', class: 'field', value: create.name, placeholder: given.length === 1 ? 'Like the file or folder' : 'Like the folder of the files', oninput: (event) => { create.name = event.target.value; } })),
+        PROTECTED.includes(create.format) && number('Split into parts of (MB)', create, 'part', (key, value) => { create[key] = value; }, 'Do not split'),
         one && note(`${create.format.toUpperCase()} contains one file, without a folder. For folders and several files there is TAR.${create.format.toUpperCase()}.`),
         !one && h('button', { type: 'button', class: 'btn btn-primary w-full', disabled: !given.length,
-          onclick: () => start('archive.create', [given[0].path], { ...options(), sources: given.map((entry) => entry.path) }, 'Archive queued') }, given.length > 1 ? `Pack ${given.length} Entries into One Archive` : 'Create Archive'),
+          onclick: () => start('archive.create', [given[0].path], { ...options(), sources: given.map((entry) => entry.path) }, 'the archive') }, given.length > 1 ? `Pack ${given.length} Entries into One Archive` : 'Create Archive'),
         (one || each.length > 1) && h('button', { type: 'button', class: `btn w-full ${one ? 'btn-primary' : ''}`, disabled: !each.length,
-          onclick: () => start('archive.create', each.map((entry) => entry.path), { ...options(), name: '' }, `${plural(each.length, 'archive')} queued`) }, one ? `Compress ${plural(each.length, 'File')}` : 'One Archive for Each'),
+          onclick: () => start('archive.create', each.map((entry) => entry.path), { ...options(), name: '' }, `${plural(each.length, 'archive')}`) }, one ? `Compress ${plural(each.length, 'File')}` : 'One Archive for Each'),
       ].filter(Boolean));
     }
     columns(h('div', { class: 'card p-gutter-md flex flex-col gap-gutter-xs max-h-[640px] overflow-y-auto' },
@@ -210,10 +210,10 @@ export function show(root, section, open, wanted) {
         ready && found.links > 0 && note(`${plural(found.links, 'link')} inside. Links to files in the archive become copies, others are left out.`),
         ready && found.more > 0 && note(`Only the first ${found.entries.length} entries are shown.`),
         closed && h('form', { class: 'flex flex-col gap-gutter-sm', onsubmit: (event) => { event.preventDefault(); passwords[file.path] = holder.password; load(); } },
-          passwordField('PASSWORD', holder, 'password'), found.locked && note(found.locked, password ? 'text-status-error' : 'text-status-paused'),
+          passwordField('Password', holder, 'password'), found.locked && note(found.locked, password ? 'text-status-error' : 'text-status-paused'),
           h('button', { type: 'submit', class: 'btn' }, found.locked ? 'Open' : 'Use Password')),
         ready && h('button', { type: 'button', class: 'btn btn-primary w-full',
-          onclick: () => start('archive.extract', [file.path], { password: holder.password, wanted: [...picked] }, 'Archive queued') }, picked.size ? `Extract ${picked.size} Chosen` : 'Extract All'),
+          onclick: () => start('archive.extract', [file.path], { password: holder.password, wanted: [...picked] }, 'the archive') }, picked.size ? `Extract ${picked.size} Chosen` : 'Extract All'),
         others.length > 0 && h('button', { type: 'button', class: 'btn w-full',
           onclick: () => extractAll(files, holder.password) }, `Extract All ${files.length} Archives`),
         ready && h('button', { type: 'button', class: 'btn w-full', disabled: checking, onclick: async () => {
@@ -239,10 +239,10 @@ export function show(root, section, open, wanted) {
     const file = files.find((entry) => entry.path === selected);
     const panel = panelCard();
     const holder = { password: passwords[file.path] ?? '' };
-    const go = (chosen) => start('archive.convert', chosen.map((entry) => entry.path), { ...tidy(convert), password: holder.password }, `${plural(chosen.length, 'archive')} queued`);
+    const go = (chosen) => start('archive.convert', chosen.map((entry) => entry.path), { ...tidy(convert), password: holder.password }, `${plural(chosen.length, 'archive')}`);
     function drawPanel() {
       panel.replaceChildren(...[
-        passwordField('PASSWORD OF THE ARCHIVE (IF IT HAS ONE)', holder, 'password'),
+        passwordField('Password of the archive (if it has one)', holder, 'password'),
         ...packing(convert, 'new_password', drawPanel),
         ONE_FILE.includes(convert.format) && note('Only works for archives with a single file.'),
         convert.format.startsWith('tar.') || convert.format === 'tar' ? null : note('From TAR files, links become copies, and permissions of Linux and macOS are lost.'),

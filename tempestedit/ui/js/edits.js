@@ -13,21 +13,34 @@ const FILTERS = [['none', 'None'], ['grayscale', 'Grayscale'], ['sepia', 'Sepia'
 const PLACES = [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']];
 const RATIOS = [['', 'Free'], ['1', '1 : 1'], [String(16 / 9), '16 : 9'], [String(4 / 3), '4 : 3'], [String(9 / 16), '9 : 16']];
 const opened = new Set(['Size']); // which groups are open, for both pages
+let sought = ''; // the group that has to be scrolled into view as soon as it is there
 
 export const unfold = (title) => opened.add(title);
+/** Folds everything except for these groups, so that a chosen tool is the first thing to see. */
+export const focus = (...titles) => { opened.clear(); titles.forEach(unfold); sought = titles.at(-1); };
 
 /** A group that can be folded. `active` marks groups with changes. */
 export function group(title, active, ...children) {
-  const element = h('details', { class: 'group border-t border-dark-outline-variant/40 pt-gutter-sm', open: opened.has(title),
+  const element = h('details', { class: 'scroll-mb-24 border-t border-dark-outline-variant/40 pt-gutter-sm', open: opened.has(title),
     ontoggle: () => { if (element.open) opened.add(title); else opened.delete(title); } },
   h('summary', { class: 'flex items-center justify-between cursor-pointer list-none' },
     h('span', { class: 'font-title text-title-md' }, title),
     h('span', { class: 'flex items-center gap-gutter-sm' },
-      active && h('span', { class: 'w-2 h-2 rounded-full bg-status-downloading', title: 'Changed' }),
-      icon('expand_more', 'text-headline-md text-dark-on-surface-variant transition-transform group-open:rotate-180'))),
+      active && h('span', { 'data-changed': true, class: 'w-2 h-2 rounded-full bg-status-downloading', title: 'Changed' }),
+      icon('expand_more', 'text-headline-md text-dark-on-surface-variant chevron'))),
   h('div', { class: 'flex flex-col gap-gutter-md py-gutter-sm' }, ...children));
+  if (title === sought) {
+    requestAnimationFrame(() => {
+      if (title !== sought || !element.isConnected) return; // drawn again in the meantime
+      sought = '';
+      element.scrollIntoView({ block: 'nearest' });
+    });
+  }
   return element;
 }
+
+/** Groups that few people need, behind one line. */
+export const moreGroup = (title, groups) => group(title, groups.some((entry) => entry.querySelector('[data-changed]')), ...groups);
 
 export function slider(text, options, key, [min, max], set, unit = '%') {
   const caption = h('span', { class: 'caption' }, `${text}: ${options[key]}${unit}`);
@@ -44,6 +57,11 @@ export const number = (text, options, key, set, hint = '') => labelled(text, h('
 
 export const tabs = (choices, value, choose) => h('div', { class: 'flex flex-wrap gap-gutter-xs' },
   choices.map(([key, text]) => h('button', { type: 'button', class: 'tab', 'aria-pressed': String(value === key), onclick: () => choose(key) }, text)));
+
+/** Many tabs in named groups: [[name, choices], …] */
+export const tabGroups = (groups, value, choose) => h('div', { class: 'grid grid-cols-[auto_auto] justify-start gap-x-gutter-xl gap-y-gutter-sm' },
+  groups.map(([name, choices]) => h('div', { class: 'flex flex-col gap-gutter-xs', role: 'group', 'aria-label': name },
+    h('span', { class: 'text-label-sm text-dark-outline' }, name), tabs(choices, value, choose))));
 
 export const colorField = (text, options, key, set) =>
   h('label', { class: 'flex items-center justify-between gap-gutter-md p-gutter-sm rounded-lg bg-dark-surface-container-low border border-dark-outline-variant/40' },
@@ -75,11 +93,11 @@ export function editGroups(options, set, crop) {
   return [
     group('Size', differs('resize'),
       tabs(RESIZE, options.resize, (key) => set('resize', key, true)),
-      options.resize === 'percent' && number('PERCENT', options, 'percent', set),
+      options.resize === 'percent' && number('Percent', options, 'percent', set),
       ['fit', 'exact'].includes(options.resize) && h('div', { class: 'grid grid-cols-2 gap-gutter-sm' },
-        number(fit ? 'MAX WIDTH (PX)' : 'WIDTH (PX)', options, 'width', set, fit ? 'any' : ''),
-        number(fit ? 'MAX HEIGHT (PX)' : 'HEIGHT (PX)', options, 'height', set, fit ? 'any' : '')),
-      options.resize === 'exact' && 'exact_mode' in options && labelled('IF THE SHAPE IS DIFFERENT', select([['stretch', 'Stretch'], ['crop', 'Cut off what is too much'], ['pad', 'Add transparent edges']], options.exact_mode, (value) => set('exact_mode', value))),
+        number(fit ? 'Max width (px)' : 'Width (px)', options, 'width', set, fit ? 'any' : ''),
+        number(fit ? 'Max height (px)' : 'Height (px)', options, 'height', set, fit ? 'any' : '')),
+      options.resize === 'exact' && 'exact_mode' in options && labelled('If the shape is different', select([['stretch', 'Stretch'], ['crop', 'Cut off what is too much'], ['pad', 'Add transparent edges']], options.exact_mode, (value) => set('exact_mode', value))),
       options.resize !== 'none' && 'sharp_pixels' in options && checkbox('Keep hard pixels (pixel art)', options.sharp_pixels, (value) => set('sharp_pixels', value))),
     group('Crop & Rotate', differs('crop', 'rotate', 'flip_h', 'flip_v') || Boolean(options.tilt),
       h('div', { class: 'flex flex-wrap items-center gap-gutter-sm' },
@@ -93,24 +111,24 @@ export function editGroups(options, set, crop) {
           set('flip_v', false, true);
           crop.draw();
         })),
-      crop.active && labelled('SHAPE', select(RATIOS, crop.ratio, (value) => crop.setRatio(value))),
+      crop.active && labelled('Shape', select(RATIOS, crop.ratio, (value) => crop.setRatio(value))),
       crop.active && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Draw a box on the picture, move it, or pull its corners.'),
-      'tilt' in options && slider('ANY ANGLE', options, 'tilt', [-180, 180], set, '°')),
+      'tilt' in options && slider('Any angle', options, 'tilt', [-180, 180], set, '°')),
     group('Colours', differs('brightness', 'contrast', 'saturation', 'filter', 'blur', 'sharpen'),
-      slider('BRIGHTNESS', options, 'brightness', [0, 300], set),
-      slider('CONTRAST', options, 'contrast', [0, 300], set),
-      slider('SATURATION', options, 'saturation', [0, 300], set),
-      labelled('FILTER', select(FILTERS, options.filter, (value) => set('filter', value))),
-      slider('BLUR', options, 'blur', [0, 100], set),
-      slider('SHARPEN', options, 'sharpen', [0, 100], set),
+      slider('Brightness', options, 'brightness', [0, 300], set),
+      slider('Contrast', options, 'contrast', [0, 300], set),
+      slider('Saturation', options, 'saturation', [0, 300], set),
+      labelled('Filter', select(FILTERS, options.filter, (value) => set('filter', value))),
+      slider('Blur', options, 'blur', [0, 100], set),
+      slider('Sharpen', options, 'sharpen', [0, 100], set),
       button('Reset', () => {
         for (const key of ['brightness', 'contrast', 'saturation', 'filter', 'blur']) options[key] = base[key];
         set('sharpen', 0, true);
       })),
     group('Text', Boolean(options.text),
-      labelled('TEXT', h('textarea', { class: 'field', rows: 2, maxlength: 500, value: options.text, oninput: (event) => set('text', event.target.value) })),
+      labelled('Text', h('textarea', { class: 'field', rows: 2, maxlength: 500, value: options.text, oninput: (event) => set('text', event.target.value) })),
       tabs(PLACES, options.text_place, (key) => set('text_place', key, true)),
-      slider('SIZE', options, 'text_size', [2, 50], set),
+      slider('Size', options, 'text_size', [2, 50], set),
       colorField('Colour', options, 'text_color', set)),
   ];
 }

@@ -1,6 +1,6 @@
 // Document Tools: convert, merge, split, make smaller and metadata, with one tab for each.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started } from '../api.js';
 import { button, checkbox, empty, h, heading, iconButton, labelled, plural, select, size } from '../dom.js';
 import { number, slider, tabs } from '../edits.js';
 import { engineCard } from '../engine.js';
@@ -18,7 +18,7 @@ const WRITER = ['docx', 'doc', 'odt', 'rtf'];
 const TEXTS = [...WRITER, 'html', 'md', 'txt'];
 const SHEETS = ['xlsx', 'xls', 'ods', 'csv'];
 const SLIDES = ['pptx', 'ppt', 'odp'];
-const FIELDS = { title: 'TITLE', author: 'AUTHOR', subject: 'SUBJECT', keywords: 'KEYWORDS', description: 'COMMENTS', company: 'COMPANY' };
+const FIELDS = { title: 'Title', author: 'Author', subject: 'Subject', keywords: 'Keywords', description: 'Comments', company: 'Company' };
 
 // Kept while the program runs, so switching pages loses nothing.
 let tab = 'convert';
@@ -113,7 +113,7 @@ export function show(root, section, open, wanted) {
     };
 
     async function start(paths, given = values) {
-      if (await request('submit', `document.${tab}`, paths, given) !== undefined) toast(`${plural(tab === 'merge' ? 1 : paths.length, 'document')} queued`);
+      if (await request('submit', `document.${tab}`, paths, given) !== undefined) started(plural(tab === 'merge' ? 1 : paths.length, 'document'));
     }
 
     /** The button for this file, and one for all files it makes sense for. */
@@ -130,19 +130,19 @@ export function show(root, section, open, wanted) {
         const printed = to === 'pdf' && PLAIN.includes(file.format);
         const fromPdf = file.format === 'pdf';
         return [
-          labelled('SAVE AS', select(choices.map((name) => [name, NAMES[name]]), to, (value) => set('format', value, true))),
+          labelled('Save as', select(choices.map((name) => [name, NAMES[name]]), to, (value) => set('format', value, true))),
           fromPdf && WRITER.includes(to) && tabs([['flow', 'Easy to edit'], ['layout', 'Same look']], values.pdf_mode, (mode) => set('pdf_mode', mode, true)),
           fromPdf && !SLIDES.includes(to) && to !== 'txt' && !(WRITER.includes(to) && values.pdf_mode === 'layout') && checkbox('Take pictures along', values.images, (value) => set('images', value)),
           to === 'pdf' && checkbox('For archiving (PDF/A)', values.archive, (value) => set('archive', value, true)),
           printed && !values.archive && h('div', { class: 'grid grid-cols-2 gap-gutter-sm' },
-            labelled('PAPER', select([['a4', 'A4'], ['a3', 'A3'], ['a5', 'A5'], ['letter', 'Letter'], ['legal', 'Legal']], values.paper, (value) => set('paper', value))),
-            number('MARGIN (MM)', values, 'margin', set, '18')),
+            labelled('Paper', select([['a4', 'A4'], ['a3', 'A3'], ['a5', 'A5'], ['letter', 'Letter'], ['legal', 'Legal']], values.paper, (value) => set('paper', value))),
+            number('Margin (mm)', values, 'margin', set, '18')),
           printed && !values.archive && checkbox('Landscape', values.landscape, (value) => set('landscape', value)),
           printed && !values.archive && ['html', 'md'].includes(file.format) && checkbox('Load pictures and styles from the internet', values.online, (value) => set('online', value)),
-          to === 'pdf' && !PLAIN.includes(file.format) && labelled('IMAGES', select([[0, 'Keep resolution'], [300, 'Up to 300 DPI (print)'], [150, 'Up to 150 DPI'], [72, 'Up to 72 DPI (screen)']], values.dpi, (value) => set('dpi', Number(value)))),
-          ['png', 'jpg'].includes(to) && labelled('RESOLUTION', select([[0, '150 DPI'], [72, '72 DPI (screen)'], [300, '300 DPI (print)']], values.dpi === 150 ? 0 : values.dpi, (value) => set('dpi', Number(value)))),
-          to === 'csv' && labelled('BETWEEN THE CELLS', select([['comma', 'Comma'], ['semicolon', 'Semicolon (Excel in Europe)'], ['tab', 'Tab']], values.delimiter, (value) => set('delimiter', value))),
-          !PLAIN.includes(file.format) && !fromPdf && passwordField('PASSWORD OF THE DOCUMENT (IF IT HAS ONE)', values, 'password'),
+          to === 'pdf' && !PLAIN.includes(file.format) && labelled('Images', select([[0, 'Keep resolution'], [300, 'Up to 300 DPI (print)'], [150, 'Up to 150 DPI'], [72, 'Up to 72 DPI (screen)']], values.dpi, (value) => set('dpi', Number(value)))),
+          ['png', 'jpg'].includes(to) && labelled('Resolution', select([[0, '150 DPI'], [72, '72 DPI (screen)'], [300, '300 DPI (print)']], values.dpi === 150 ? 0 : values.dpi, (value) => set('dpi', Number(value)))),
+          to === 'csv' && labelled('Between the cells', select([['comma', 'Comma'], ['semicolon', 'Semicolon (Excel in Europe)'], ['tab', 'Tab']], values.delimiter, (value) => set('delimiter', value))),
+          !PLAIN.includes(file.format) && !fromPdf && passwordField('Password of the document (if it has one)', values, 'password'),
           !PLAIN.includes(file.format) && !fromPdf && values.password && h('div', {}, button('Try Password', preview.show)),
           warning(file.format, to, values) && note(warning(file.format, to, values)),
           ...buttons('Convert', files.filter((entry) => (state.targets[entry.format] ?? []).includes(to))),
@@ -154,8 +154,8 @@ export function show(root, section, open, wanted) {
         const choices = ['pdf', ...(formats.every((name) => TEXTS.includes(name)) ? ['docx', 'odt'] : []), ...(formats.every((name) => SHEETS.includes(name)) ? ['xlsx', 'ods'] : [])];
         if (!choices.includes(values.format)) values.format = 'pdf';
         return [
-          labelled('SAVE AS', select(choices.map((name) => [name, NAMES[name]]), values.format, (value) => set('format', value, true))),
-          labelled('NAME', h('input', { type: 'text', class: 'field', value: values.name, placeholder: 'Name of the first document', oninput: (event) => { values.name = event.target.value; } })),
+          labelled('Save as', select(choices.map((name) => [name, NAMES[name]]), values.format, (value) => set('format', value, true))),
+          labelled('Name', h('input', { type: 'text', class: 'field', value: values.name, placeholder: 'Name of the first document', oninput: (event) => { values.name = event.target.value; } })),
           note({ pdf: 'All kinds of documents one after the other, with a bookmark for each.', xlsx: 'All sheets in one file.', ods: 'All sheets in one file.' }[values.format]
             ?? 'Every document starts on a new page. Headers, footers and paper size come from the first one.'),
           choices.length === 1 && note('Word and Excel files as results need documents that are all texts or all spreadsheets.'),
@@ -163,17 +163,17 @@ export function show(root, section, open, wanted) {
         ];
       },
       split: () => [
-        WRITER.includes(file.format) ? labelled('A NEW FILE AT', select([[1, 'Main headings'], [2, 'Headings of level 1 and 2'], [3, 'Headings of level 1 to 3']], values.level, (value) => set('level', Number(value))))
+        WRITER.includes(file.format) ? labelled('A new file at', select([[1, 'Main headings'], [2, 'Headings of level 1 and 2'], [3, 'Headings of level 1 to 3']], values.level, (value) => set('level', Number(value))))
           : note(SHEETS.includes(file.format) ? 'Every sheet becomes a file. Formulas that use other sheets keep their result as a value.' : 'Every slide becomes a file.'),
         WRITER.includes(file.format) && note('Only paragraphs formatted as headings count. To split a text by pages, convert it to PDF first.'),
-        passwordField('PASSWORD OF THE DOCUMENT (IF IT HAS ONE)', values, 'password'),
+        passwordField('Password of the document (if it has one)', values, 'password'),
         values.password && h('div', {}, button('Try Password', preview.show)),
         ...buttons('Split Document'),
       ],
       compress: () => [
         h('div', { class: 'grid grid-cols-4 gap-gutter-xs' }, [[1280, 'Screen', '1280 px'], [1920, 'Full HD', '1920 px'], [3000, 'Print', '3000 px'], [0, 'Keep', 'size']].map(([side_, name, hint]) =>
           h('button', { type: 'button', class: 'tab !rounded-lg !px-gutter-xs flex flex-col items-center py-gutter-sm', 'aria-pressed': String(values.side === side_), onclick: () => set('side', side_, true) }, h('span', { class: 'font-bold' }, name), h('span', {}, hint)))),
-        slider('IMAGE QUALITY', values, 'quality', [20, 100], set),
+        slider('Image quality', values, 'quality', [20, 100], set),
         note('Only the images inside the document change. Text, tables and formatting stay exactly as they are.'),
         ...buttons('Compress Document'),
       ],

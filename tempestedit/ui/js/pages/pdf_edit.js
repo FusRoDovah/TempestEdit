@@ -1,6 +1,6 @@
 // Edit: texts, pictures, signatures, drawings, marks and comments on the page, and new text for a line.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started, toast } from '../api.js';
 import { button, checkbox, h, icon, iconButton, labelled, plural } from '../dom.js';
 import { colorField, slider, tabs } from '../edits.js';
 import { fontField, maybeColor } from '../effects.js';
@@ -432,28 +432,28 @@ export const edit = (root, page) => withFile(root, page, (file, info) => {
     if (MARKS.includes(tool)) return [colorField('Colour', style, tool, (key, value) => { style[key] = value; })];
     const own = { pen: style.pen, rectangle: style.shape, ellipse: style.shape, line: style.shape, arrow: style.shape }[tool];
     const keep = (key, value, redraw) => { own[key] = value; if (redraw) drawPanel(); };
-    return own ? [colorField('Colour', own, 'color', keep), slider('LINE WIDTH', own, 'width', [tool === 'pen' ? 1 : 0, 30], keep, ' pt'),
+    return own ? [colorField('Colour', own, 'color', keep), slider('Line width', own, 'width', [tool === 'pen' ? 1 : 0, 30], keep, ' pt'),
       ['rectangle', 'ellipse'].includes(tool) && maybeColor('Fill', own, 'fill', keep, '#fff3a3')] : [];
   }
 
   function controls(item) {
-    const size = () => labelled('SIZE (PT)', h('input', { type: 'number', min: 1, max: 1000, step: 0.5, class: 'field tabular-nums', value: item.size, oninput: (event) => { if (Number(event.target.value) >= 1) set('size', Number(event.target.value)); } }));
+    const size = () => labelled('Size (pt)', h('input', { type: 'number', min: 1, max: 1000, step: 0.5, class: 'field tabular-nums', value: item.size, oninput: (event) => { if (Number(event.target.value) >= 1) set('size', Number(event.target.value)); } }));
     const text = (caption, hintText, rows = 3) => labelled(caption, h('textarea', { class: 'field', rows, maxlength: 20000, placeholder: hintText, value: item.text, oninput: (event) => set('text', event.target.value) }));
-    const free = () => [slider('ANGLE', item, 'angle', [-180, 180], set, '°'), slider('OPACITY', item, 'opacity', [1, 100], set)];
+    const free = () => [slider('Angle', item, 'angle', [-180, 180], set, '°'), slider('Opacity', item, 'opacity', [1, 100], set)];
     return {
-      text: () => [text('TEXT', 'Type here'), fontField(item, 'font', set), size(),
+      text: () => [text('Text', 'Type here'), fontField(item, 'font', set), size(),
         tabs([['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], item.align, (key) => set('align', key, true)),
         colorField('Colour', item, 'color', set), maybeColor('Background', item, 'back', set, '#ffffff'), ...free()],
-      replace: () => [text('NEW TEXT', 'Empty: the line is deleted', 2), fontField(item, 'font', set), size(), colorField('Colour', item, 'color', set),
+      replace: () => [text('New text', 'Empty: the line is deleted', 2), fontField(item, 'font', set), size(), colorField('Colour', item, 'color', set),
         item.text !== item.before && button('Original Text', () => set('text', item.before, true)),
         note('The line gets the most similar font of this computer. Other lines do not move.')],
       image: () => [checkbox('Make white paper transparent', item.clear, (value) => set('clear', value)), ...free(), note('Hold Shift to change the shape.')],
-      ink: () => [colorField('Colour', item, 'color', set), slider('LINE WIDTH', item, 'width', [1, 30], set, ' pt'), ...free()],
-      shape: () => [colorField('Colour', item, 'color', set), slider('LINE WIDTH', item, 'width', [isLine(item) ? 1 : 0, 30], set, ' pt'),
-        !isLine(item) && maybeColor('Fill', item, 'fill', set, '#fff3a3'), ...(isLine(item) ? [slider('OPACITY', item, 'opacity', [1, 100], set)] : free()),
+      ink: () => [colorField('Colour', item, 'color', set), slider('Line width', item, 'width', [1, 30], set, ' pt'), ...free()],
+      shape: () => [colorField('Colour', item, 'color', set), slider('Line width', item, 'width', [isLine(item) ? 1 : 0, 30], set, ' pt'),
+        !isLine(item) && maybeColor('Fill', item, 'fill', set, '#fff3a3'), ...(isLine(item) ? [slider('Opacity', item, 'opacity', [1, 100], set)] : free()),
         !isLine(item) && item.fill && note('This only covers what is below. The covered text stays in the file and can still be found.')],
-      mark: () => [colorField('Colour', item, 'color', set), text('COMMENT', 'Optional', 2)],
-      note: () => [text('COMMENT', 'Type here', 4), colorField('Colour', item, 'color', set)],
+      mark: () => [colorField('Colour', item, 'color', set), text('Comment', 'Optional', 2)],
+      note: () => [text('Comment', 'Type here', 4), colorField('Colour', item, 'color', set)],
     }[item.kind]();
   }
 
@@ -471,7 +471,7 @@ export const edit = (root, page) => withFile(root, page, (file, info) => {
 
   async function save() {
     const items = draft.items.filter((item) => !(item.kind === 'text' && !item.text.trim()));
-    if (await request('submit', 'pdf.edit', [file.path], { items, ...saved }) !== undefined) toast('Document queued');
+    if (await request('submit', 'pdf.edit', [file.path], { items, ...saved }) !== undefined) started('the document');
   }
 
   function drawPanel() {
@@ -484,7 +484,7 @@ export const edit = (root, page) => withFile(root, page, (file, info) => {
       draft.items.length > 0 && h('div', { class: 'flex flex-col gap-gutter-xs max-h-56 overflow-y-auto shrink-0' }, [...draft.items].sort((a, b) => a.page - b.page).map(row)),
       !draft.items.length && !toolOptions().length && note('Choose a tool above the page. Everything you add can be moved and changed until you save.'),
       drawable && checkbox('Keep additions as comments that can be changed later', saved.as_notes, (value) => { saved.as_notes = value; drawPanel(); view.refresh(); }),
-      (saved.as_notes || draft.items.some((item) => ['mark', 'note'].includes(item.kind))) && labelled('YOUR NAME ON COMMENTS', h('input', { type: 'text', class: 'field', maxlength: 200, value: saved.author, placeholder: 'Nobody', oninput: (event) => { saved.author = event.target.value; } })),
+      (saved.as_notes || draft.items.some((item) => ['mark', 'note'].includes(item.kind))) && labelled('Your name on comments', h('input', { type: 'text', class: 'field', maxlength: 200, value: saved.author, placeholder: 'Nobody', oninput: (event) => { saved.author = event.target.value; } })),
       info.signed && h('p', { class: 'text-body-sm text-status-paused' }, 'A digital signature cannot stay valid in a changed document.'),
       h('button', { type: 'button', class: 'btn btn-primary w-full', disabled: !draft.items.length, onclick: save }, draft.items.length ? `Save with ${plural(draft.items.length, 'Change')}` : 'Save'),
     ].flat().filter(Boolean));

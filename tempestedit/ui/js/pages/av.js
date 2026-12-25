@@ -3,9 +3,9 @@
 // A tool is { title, subtitle, icon, operation, picture, accepts(file), fresh(), panel(context) }.
 // Its state stays while the program runs, so switching pages loses nothing.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started, toast } from '../api.js';
 import { arrange } from '../arrange.js';
-import { button, change, checkbox, empty, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
+import { actions, button, change, checkbox, empty, h, heading, icon, iconButton, plural, select, size } from '../dom.js';
 import { cropTool, tabs } from '../edits.js';
 import { browseFiles, listen, state } from '../state.js';
 import { clock, parseClock, Timeline } from '../timeline.js';
@@ -17,7 +17,8 @@ export function avPage(tool) {
 
   const usable = () => state.files.filter(tool.accepts);
 
-  function show(root) {
+  /** wanted: the kind of file to work on, or 'edit' for any. If there is only one, it is opened at once. */
+  function show(root, _section, _open, wanted) {
     let leave = () => {};
     let here = true;
     const go = (view) => {
@@ -27,6 +28,8 @@ export function avPage(tool) {
       leave = view(root, go) ?? (() => {});
     };
     go(line ? editor : start);
+    const files = wanted && !line ? usable().filter((file) => wanted === 'edit' || file.kind === wanted) : [];
+    if (files.length === 1) open(go, files);
     return () => { here = false; leave(); call('release_player').catch(() => {}); };
   }
 
@@ -419,19 +422,19 @@ export function avPage(tool) {
       panel.replaceChildren(...[
         ...tool.panel({ options, set, crop, facts: line.clips[line.items[0].clip].facts }),
         line.items.length > 1 && checkbox(`Save the ${line.items.length} parts as separate files`, options.separate, (value) => set('separate', value, true)),
-        h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, options.separate && line.items.length > 1 ? `Save ${line.items.length} Files` : 'Save'),
-        others > 1 && h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side for the whole files, without your cuts', onclick: saveAll }, `Same for All ${others} Files`),
+        actions(h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: save }, options.separate && line.items.length > 1 ? `Save ${line.items.length} Files` : 'Save'),
+        others > 1 && h('button', { type: 'button', class: 'btn w-full', title: 'Uses the options on this side for the whole files, without your cuts', onclick: saveAll }, `Same for All ${others} Files`)),
       ].filter(Boolean));
       document.getElementById('main').scrollTop = scrolled;
     }
 
     async function save() {
-      if (await request('submit', tool.operation, [line.clips[line.items[0].clip].path], { ...options, ...line.recipe() }) !== undefined) toast('Queued');
+      if (await request('submit', tool.operation, [line.clips[line.items[0].clip].path], { ...options, ...line.recipe() }) !== undefined) started('your file');
     }
 
     async function saveAll() {
       const files = usable().map((file) => file.path);
-      if (await request('submit', tool.operation, files, options) !== undefined) toast(`${plural(files.length, 'file')} queued`);
+      if (await request('submit', tool.operation, files, options) !== undefined) started(plural(files.length, 'file'));
     }
 
     // Other files and facts ---------------------------------------------

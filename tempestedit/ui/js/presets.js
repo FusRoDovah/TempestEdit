@@ -1,6 +1,6 @@
 // Saved presets: giving options a name, and using them for the files that were added.
 
-import { request, toast } from './api.js';
+import { request, started, toast } from './api.js';
 import { button, h, iconButton, plural } from './dom.js';
 import { state } from './state.js';
 
@@ -11,7 +11,7 @@ export function nameForm(save, close) {
   const form = h('form', { class: 'flex items-center gap-gutter-sm', onsubmit: async (event) => {
     event.preventDefault();
     if (await save(field.value) === undefined) return;
-    toast('Preset saved. It is in Batch Processing');
+    toast('Preset saved. You find it under Queue');
     close();
   } }, field, h('button', { type: 'submit', class: 'hidden' }), button('Save', () => form.requestSubmit(), true), button('Cancel', close));
   requestAnimationFrame(() => field.focus());
@@ -27,7 +27,7 @@ export function presetList() {
 
   async function use(preset) {
     const started = await request('preset_run', preset.id, state.files.map((file) => file.path));
-    if (started !== undefined) toast(`${plural(started, 'file')} queued`);
+    if (started !== undefined) started(plural(started, 'file'));
   }
 
   function draw() {

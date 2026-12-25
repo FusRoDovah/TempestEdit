@@ -53,7 +53,7 @@ export function brushTool(picture, target) {
       const back = button('Undo Stroke', change(aim.strokes.slice(0, -1)));
       const all = button('Delete All', change([]));
       back.disabled = all.disabled = !aim.strokes.length;
-      return [slider('BRUSH SIZE', brush, 'size', [1, 40], (key, value) => { brush[key] = value; }),
+      return [slider('Brush size', brush, 'size', [1, 40], (key, value) => { brush[key] = value; }),
         h('div', { class: 'grid grid-cols-2 gap-gutter-xs' }, back, all)];
     },
   };

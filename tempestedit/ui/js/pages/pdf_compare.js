@@ -1,6 +1,6 @@
 // Compare: two versions of a document next to each other, with their differences marked.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started } from '../api.js';
 import { button, checkbox, h, iconButton, labelled, plural, select } from '../dom.js';
 import { browseFiles } from '../state.js';
 import { about, fileList, passwordCard, pdfs } from './pdf_files.js';
@@ -103,7 +103,7 @@ export function compare(root, { changed }) {
   }
 
   async function save() {
-    if (await request('submit', 'pdf.compare', [chosen[0]], { other: chosen[1], only_changes: onlyChanges }) !== undefined) toast('Report queued');
+    if (await request('submit', 'pdf.compare', [chosen[0]], { other: chosen[1], only_changes: onlyChanges }) !== undefined) started('the report');
   }
 
   function drawPanel() {
@@ -114,7 +114,7 @@ export function compare(root, { changed }) {
       changed();
     });
     panel.replaceChildren(...[
-      labelled('OLD VERSION', pick(0)), labelled('NEW VERSION', pick(1)),
+      labelled('Old version', pick(0)), labelled('New version', pick(1)),
       button('Swap', () => { chosen.reverse(); changed(); }),
       problem ? h('p', { class: 'text-body-sm text-status-error' }, problem)
         : !found ? note('Comparing…')

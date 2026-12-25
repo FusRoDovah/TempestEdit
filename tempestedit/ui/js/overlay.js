@@ -59,22 +59,22 @@ export function layerPanel(model, changed) {
     }));
 
   const common = current && !model.still ? [
-    h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, range('FROM FRAME', 'first', '1'), range('TO FRAME', 'last', 'last')),
+    h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, range('From frame', 'first', '1'), range('To frame', 'last', 'last')),
     model.selection() && button('Use Selected Frames', () => {
       [current.first, current.last] = model.selection();
       changed(true);
     })] : [];
-  const free = () => [slider('SIZE', current, 'size', current.kind === 'text' ? [2, 100] : [1, 200], set),
-    slider('ANGLE', current, 'angle', [-180, 180], set, '°'), slider('OPACITY', current, 'opacity', [1, 100], set)];
+  const free = () => [slider('Size', current, 'size', current.kind === 'text' ? [2, 100] : [1, 200], set),
+    slider('Angle', current, 'angle', [-180, 180], set, '°'), slider('Opacity', current, 'opacity', [1, 100], set)];
   const controls = {
     text: () => [
-      labelled('TEXT', h('textarea', { class: 'field', rows: 2, maxlength: 500, 'aria-label': 'Layer text', value: current.text, oninput: (event) => set('text', event.target.value) })),
+      labelled('Text', h('textarea', { class: 'field', rows: 2, maxlength: 500, 'aria-label': 'Layer text', value: current.text, oninput: (event) => set('text', event.target.value) })),
       !model.still && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'These are replaced: {seconds} {time} {left} {frame} {frames}'),
       fontField(current, 'font', set),
-      !model.still && labelled('MOVEMENT', select(MOVES, current.move, (value) => set('move', value))),
+      !model.still && labelled('Movement', select(MOVES, current.move, (value) => set('move', value))),
       ...free(),
       colorField('Colour', current, 'color', set),
-      slider('OUTLINE', current, 'outline', [0, 100], set),
+      slider('Outline', current, 'outline', [0, 100], set),
       colorField('Outline colour', current, 'outline_color', set),
       maybeColor('Box behind the text', current, 'back', set, '#000000')],
     image: () => [chooser('image', current, 'path', (key, path) => { if (path) set(key, path, true); }), ...free(),
@@ -84,7 +84,7 @@ export function layerPanel(model, changed) {
       tabs(METHODS, current.method, (key) => set('method', key, true)),
       current.method === 'remove' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'The AI invents what could be behind it. It runs on this computer and needs some seconds for every picture.'),
       current.method === 'erase' && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Fills the area from its surroundings. Works best on even backgrounds.'),
-      ['pixelate', 'blur'].includes(current.method) && slider('STRENGTH', current, 'strength', [1, 100], set),
+      ['pixelate', 'blur'].includes(current.method) && slider('Strength', current, 'strength', [1, 100], set),
       current.method === 'solid' && colorField('Colour', current, 'color', set)],
   };
   controls.paint = controls.area;

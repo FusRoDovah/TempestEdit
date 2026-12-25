@@ -30,6 +30,9 @@ export function heading(title, subtitle, ...actions) {
     h('div', { class: 'flex items-center gap-gutter-sm' }, ...actions));
 }
 
+/** The buttons that finish the work of a panel. They stay in sight while its options scroll. */
+export const actions = (...children) => h('div', { class: 'actions' }, ...children);
+
 export const labelled = (text, control) =>
   h('label', { class: 'flex flex-col gap-gutter-xs' }, h('span', { class: 'caption' }, text), control);
 

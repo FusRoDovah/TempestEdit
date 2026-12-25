@@ -1,6 +1,6 @@
 // Ebook Tools: convert, metadata and cover, and what is inside a book.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started } from '../api.js';
 import { button, checkbox, empty, h, heading, icon, iconButton, labelled, plural, select, size } from '../dom.js';
 import { number, tabs } from '../edits.js';
 import { engineCard } from '../engine.js';
@@ -12,8 +12,8 @@ const NAMES = { epub: 'EPUB', azw3: 'Kindle (AZW3)', mobi: 'Old Kindle (MOBI)', 
   odt: 'OpenDocument Text (ODT)', html: 'Web page (HTML)', md: 'Markdown (MD)', txt: 'Plain text (TXT)' };
 const BOOKS = ['epub', 'azw3', 'mobi', 'fb2'];
 const KINDLE = ['azw3', 'mobi', 'fb2'];
-const FIELDS = [['title', 'TITLE'], ['author', 'AUTHORS (SEPARATED BY ;)'], ['series', 'SERIES'], ['number', 'NUMBER IN THE SERIES'], ['publisher', 'PUBLISHER'],
-  ['date', 'PUBLISHED (YYYY-MM-DD)'], ['language', 'LANGUAGE (CODE LIKE EN)'], ['tags', 'TAGS (SEPARATED BY COMMAS)']];
+const FIELDS = [['title', 'Title'], ['author', 'Authors (separated by ;)'], ['series', 'Series'], ['number', 'Number in the series'], ['publisher', 'Publisher'],
+  ['date', 'Published (yyyy-mm-dd)'], ['language', 'Language (code like en)'], ['tags', 'Tags (separated by commas)']];
 
 // Kept while the program runs, so switching pages loses nothing.
 let tab = 'convert';
@@ -86,7 +86,7 @@ export function show(root, section, open, wanted) {
     };
 
     async function start(operation, entries, values) {
-      if (await request('submit', operation, entries.map((entry) => entry.path), values) !== undefined) toast(`${plural(entries.length, 'book')} queued`);
+      if (await request('submit', operation, entries.map((entry) => entry.path), values) !== undefined) started(plural(entries.length, 'book'));
     }
     const buttons = (label, operation, values, fitting, shared = values) => [
       h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: () => start(operation, [file], values()) }, label),
@@ -101,15 +101,15 @@ export function show(root, section, open, wanted) {
         const to = convert.format;
         const made = foreign && !['docx', 'odt'].includes(file.format); // Word files bring their own metadata
         return [
-          labelled('SAVE AS', select(choices.map((name) => [name, NAMES[name]]), to, (value) => set('format', value, true))),
-          made && field('TITLE', convert.title, (value) => set('title', value), 'From the file'),
-          made && field('AUTHOR', convert.author, (value) => set('author', value), 'Nobody'),
-          made && field('LANGUAGE', convert.language, (value) => { convert.language = value; }, 'Code like en or de'),
+          labelled('Save as', select(choices.map((name) => [name, NAMES[name]]), to, (value) => set('format', value, true))),
+          made && field('Title', convert.title, (value) => set('title', value), 'From the file'),
+          made && field('Author', convert.author, (value) => set('author', value), 'Nobody'),
+          made && field('Language', convert.language, (value) => { convert.language = value; }, 'Code like en or de'),
           file.format === 'pdf' && checkbox('First page as cover', convert.first_page, (value) => set('first_page', value)),
           file.format === 'pdf' && checkbox('Take pictures along', convert.images, (value) => set('images', value)),
           to === 'pdf' && h('div', { class: 'grid grid-cols-2 gap-gutter-sm' },
-            labelled('PAPER', select([['a5', 'A5 (like a book)'], ['a4', 'A4'], ['letter', 'Letter']], convert.paper, (value) => set('paper', value))),
-            number('MARGIN (MM)', convert, 'margin', set, '15')),
+            labelled('Paper', select([['a5', 'A5 (like a book)'], ['a4', 'A4'], ['letter', 'Letter']], convert.paper, (value) => set('paper', value))),
+            number('Margin (mm)', convert, 'margin', set, '15')),
           to === 'pdf' && checkbox('Page numbers', convert.page_numbers, (value) => set('page_numbers', value)),
           hint(file.format, to) && note(hint(file.format, to)),
           ...buttons('Convert', 'ebook.convert', () => ({ ...convert }), files.filter((entry) => (state.bookTargets[entry.format] ?? []).includes(to)), () => ({ ...convert, title: '', author: '' })),
@@ -124,12 +124,12 @@ export function show(root, section, open, wanted) {
             facts.cover ? h('img', { src: facts.cover.url, alt: 'Cover', class: 'w-28 rounded-lg border border-dark-outline-variant/40' })
               : h('div', { class: 'w-28 h-40 rounded-lg border border-dashed border-dark-outline-variant flex items-center justify-center text-dark-outline' }, icon('image', 'text-headline-lg')),
             h('div', { class: 'flex-1 min-w-0 flex flex-col gap-gutter-sm' },
-              h('span', { class: 'caption' }, facts.cover ? `COVER · ${facts.cover.width} × ${facts.cover.height}` : 'NO COVER'),
+              h('span', { class: 'caption' }, facts.cover ? `Cover · ${facts.cover.width} × ${facts.cover.height}` : 'No cover'),
               button(facts.cover ? 'Replace Cover' : 'Add Cover', async () => { const path = await request('choose_one', 'image'); if (path && alive) { edited.cover = path; drawPanel(); } }),
               edited.cover && h('div', { class: 'flex items-center gap-gutter-sm' }, h('span', { class: 'caption truncate', title: edited.cover }, edited.cover.split(/[\\/]/).pop()), iconButton('close', 'Keep the old cover', () => { edited.cover = ''; drawPanel(); })),
               facts.cover && button('Save Cover as Picture', () => start('ebook.extract', [file], { what: 'cover' })))),
           ...FIELDS.map(([key, label]) => field(label, value(key), (text) => { edited.values[key] = text; })),
-          labelled('DESCRIPTION', h('textarea', { class: 'field', rows: 4, value: value('description'), oninput: (event) => { edited.values.description = event.target.value; } })),
+          labelled('Description', h('textarea', { class: 'field', rows: 4, value: value('description'), oninput: (event) => { edited.values.description = event.target.value; } })),
           note('Only what you change is written. The text of the book stays exactly as it is.'),
           ...buttons('Save Copy', 'ebook.metadata', () => ({ values: { ...edited.values }, cover: edited.cover }), files),
         ];

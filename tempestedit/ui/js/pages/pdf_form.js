@@ -1,6 +1,6 @@
 // Forms: fields are filled in directly on the page. Read & Info: search, facts and metadata.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started, toast } from '../api.js';
 import { button, checkbox, h, icon, labelled, plural, select, size } from '../dom.js';
 import { group, tabs } from '../edits.js';
 import { about, withFile } from './pdf_files.js';
@@ -92,7 +92,7 @@ export const forms = (root, page) => withFile(root, page, (file, info) => {
   }
 
   async function save() {
-    if (await request('submit', 'pdf.form', [file.path], { ...work }) !== undefined) toast('Document queued');
+    if (await request('submit', 'pdf.form', [file.path], { ...work }) !== undefined) started('the document');
   }
 
   function drawPanel() {
@@ -136,7 +136,7 @@ export const forms = (root, page) => withFile(root, page, (file, info) => {
 
 // Read & Info ----------------------------------------------------------
 
-const FIELDS = [['title', 'TITLE'], ['author', 'AUTHOR'], ['subject', 'SUBJECT'], ['keywords', 'KEYWORDS']];
+const FIELDS = [['title', 'Title'], ['author', 'Author'], ['subject', 'Subject'], ['keywords', 'Keywords']];
 
 export const read = (root, page) => withFile(root, page, (file, info) => {
   const panel = sidePanel();
@@ -186,7 +186,7 @@ export const read = (root, page) => withFile(root, page, (file, info) => {
   }
 
   async function save(mode) {
-    if (await request('submit', 'pdf.info', [file.path], { mode, ...changes.get(file.path) }) !== undefined) toast('Document queued');
+    if (await request('submit', 'pdf.info', [file.path], { mode, ...changes.get(file.path) }) !== undefined) started('the document');
   }
 
   const fact = (name, value) => value && h('div', { class: 'flex justify-between gap-gutter-md text-body-sm' }, h('span', { class: 'text-dark-on-surface-variant shrink-0' }, name), h('span', { class: 'text-right break-words min-w-0' }, value));
@@ -211,7 +211,7 @@ export const read = (root, page) => withFile(root, page, (file, info) => {
         facts.fonts.length > 0 && group(`Fonts (${facts.fonts.length})`, false, h('div', { class: 'flex flex-col gap-gutter-xs' }, facts.fonts.map(([name, inside]) => fact(name, inside ? 'embedded' : 'not embedded')))),
         facts.attachments.length > 0 && group(`Attached Files (${facts.attachments.length})`, false, h('div', { class: 'flex flex-col gap-gutter-xs' }, facts.attachments.map(([name, bytes]) => fact(name, size(bytes)))),
           info.access === 'open' && button('Save Attached Files', async () => {
-            if (await request('submit', 'pdf.export', [file.path], { format: 'files' }) !== undefined) toast('Document queued');
+            if (await request('submit', 'pdf.export', [file.path], { format: 'files' }) !== undefined) started('the document');
           })),
         info.access === 'open' && group('Change Metadata', false, ...FIELDS.map(([key, text]) => labelled(text, h('input', { type: 'text', class: 'field', maxlength: 5000, value: typed[key], oninput: (event) => { typed[key] = event.target.value; } }))),
           h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: () => save('edit') }, 'Save Metadata'), button('Remove All Metadata', () => save('remove')),

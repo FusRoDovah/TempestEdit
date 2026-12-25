@@ -1,6 +1,6 @@
 // Merge & Organize: pages of several PDF files and images in any order.
 
-import { call, request, toast } from '../api.js';
+import { call, request, started, toast } from '../api.js';
 import { arrange } from '../arrange.js';
 import { Book } from '../book.js';
 import { button, checkbox, h, icon, iconButton, labelled, plural, select, size } from '../dom.js';
@@ -155,8 +155,8 @@ export function organize(root, { changed }) {
     const locked = pdfs().some((file) => about(file).encrypted && book.has(file.path));
     const note = (text) => h('p', { class: 'text-body-sm text-status-paused' }, text);
     panel.replaceChildren(...[
-      labelled('FILE NAME', h('input', { type: 'text', class: 'field', value: options.name, placeholder: parts.length ? baseName(parts[0].doc.name) : '', oninput: (event) => { options.name = event.target.value; } })),
-      parts.some((part) => part.doc.image) && labelled('SIZE OF IMAGE PAGES', select([['a4', 'A4, image as large as possible'], ['image', 'As large as the image']], options.image_page, (value) => { options.image_page = value; })),
+      labelled('File name', h('input', { type: 'text', class: 'field', value: options.name, placeholder: parts.length ? baseName(parts[0].doc.name) : '', oninput: (event) => { options.name = event.target.value; } })),
+      parts.some((part) => part.doc.image) && labelled('Size of image pages', select([['a4', 'A4, image as large as possible'], ['image', 'As large as the image']], options.image_page, (value) => { options.image_page = value; })),
       checkbox(parts.length > 1 ? 'Keep bookmarks and add one per file' : 'Keep bookmarks', options.bookmarks, (value) => { options.bookmarks = value; }),
       signed && note('A digital signature cannot stay valid in a changed document.'),
       locked && note('The new file has no password. You can protect it afterwards.'),
@@ -167,7 +167,7 @@ export function organize(root, { changed }) {
   async function save() {
     const recipe = book.recipe();
     if (!recipe.sources.length) { toast('Add at least one page of a file', true); return; }
-    if (await request('submit', 'pdf.build', [recipe.sources[0]], { ...options, ...recipe }) !== undefined) toast('Queued');
+    if (await request('submit', 'pdf.build', [recipe.sources[0]], { ...options, ...recipe }) !== undefined) started('your file');
   }
 
   // All together --------------------------------------------------------

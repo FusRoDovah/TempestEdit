@@ -1,6 +1,6 @@
 // Video Tools: options for cutting, converting and compressing videos.
 
-import { request, toast } from '../api.js';
+import { request, started } from '../api.js';
 import { button, checkbox, h, labelled, plural, select } from '../dom.js';
 import { chooser, defaults, editGroups, group, number, slider, tabs } from '../edits.js';
 import { state } from '../state.js';
@@ -20,15 +20,15 @@ const fresh = () => ({ ...defaults(), format: 'mp4', codec: 'h264', mode: 'quali
   subtitles: 'keep', subtitle_file: '', subtitle_shift: 0, burn: false, watermark: '', watermark_place: 'bottom-right', watermark_size: 15, watermark_opacity: 80,
   metadata: true, separate: false });
 
-const shift = (options, key, set) => labelled('MOVE TIMES (SECONDS, ALSO −)', h('input', { type: 'number', step: 0.1, class: 'field tabular-nums', value: options[key] / 1000,
+const shift = (options, key, set) => labelled('Move times (seconds, also −)', h('input', { type: 'number', step: 0.1, class: 'field tabular-nums', value: options[key] / 1000,
   oninput: (event) => set(key, Math.round(Number(event.target.value) * 1000)) }));
 
 function sound(options, set, facts, copy) {
   return group('Sound', options.audio !== 'keep' || options.volume !== 100,
-    labelled('SOUND', select([['keep', facts.audio.length ? 'Keep' : 'This video has no sound'], ['remove', 'Remove'], ['file', 'Replace by a file']], options.audio, (value) => set('audio', value, true))),
+    labelled('Sound', select([['keep', facts.audio.length ? 'Keep' : 'This video has no sound'], ['remove', 'Remove'], ['file', 'Replace by a file']], options.audio, (value) => set('audio', value, true))),
     options.audio === 'file' && chooser('audio', options, 'audio_file', set),
-    options.audio !== 'remove' && !copy && slider('VOLUME', options, 'volume', [0, 400], set),
-    options.audio !== 'remove' && !copy && labelled('QUALITY', select([[96, '96 kbit/s'], [128, '128 kbit/s'], [160, '160 kbit/s'], [192, '192 kbit/s'], [256, '256 kbit/s'], [320, '320 kbit/s']], options.audio_bitrate, (value) => set('audio_bitrate', Number(value)))));
+    options.audio !== 'remove' && !copy && slider('Volume', options, 'volume', [0, 400], set),
+    options.audio !== 'remove' && !copy && labelled('Quality', select([[96, '96 kbit/s'], [128, '128 kbit/s'], [160, '160 kbit/s'], [192, '192 kbit/s'], [256, '256 kbit/s'], [320, '320 kbit/s']], options.audio_bitrate, (value) => set('audio_bitrate', Number(value)))));
 }
 
 function subtitles(options, set, facts, copy) {
@@ -36,7 +36,7 @@ function subtitles(options, set, facts, copy) {
   const hidden = facts.subtitles.length - tracks.length;
   const text = tracks.length ? `Keep ${plural(tracks.length, 'track')}${tracks.some((t) => t.language) ? ` (${tracks.map((t) => t.language || '?').join(', ')})` : ''}` : 'This video has no subtitles';
   return group('Subtitles', options.subtitles !== 'keep' || options.burn || options.subtitle_shift !== 0,
-    labelled('SUBTITLES', select([['keep', text], ['remove', 'Remove'], ['file', 'Add from a file']], options.subtitles, (value) => set('subtitles', value, true))),
+    labelled('Subtitles', select([['keep', text], ['remove', 'Remove'], ['file', 'Add from a file']], options.subtitles, (value) => set('subtitles', value, true))),
     options.subtitles === 'file' && chooser('subtitle', options, 'subtitle_file', set),
     options.subtitles !== 'remove' && !copy && checkbox('Draw into the picture', options.burn, (value) => set('burn', value)),
     options.subtitles !== 'remove' && shift(options, 'subtitle_shift', set),
@@ -62,28 +62,28 @@ function panel({ options, set, crop, facts }) {
     set('format', value, true);
   };
   return [
-    labelled('SAVE AS', select(FORMATS, format, setFormat)),
-    labelled('VIDEO', select([...codecs, 'copy'].map((codec) => [codec, NAMES[codec]]), options.codec, (value) => set('codec', value, true))),
+    labelled('Save as', select(FORMATS, format, setFormat)),
+    labelled('Video', select([...codecs, 'copy'].map((codec) => [codec, NAMES[codec]]), options.codec, (value) => set('codec', value, true))),
     copy && h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Takes seconds and keeps the quality, but the picture cannot be changed. The beginning can be off by a few seconds, because it has to be a complete picture.'),
     !copy && tabs([['quality', 'By quality'], ['size', 'By file size']], options.mode, (value) => set('mode', value, true)),
-    !copy && options.mode === 'quality' && slider('QUALITY', options, 'quality', [20, 100], set),
-    !copy && options.mode === 'size' && number('FILE SIZE (MB)', options, 'megabytes', set),
-    !copy && labelled('TAKE YOUR TIME', select([['fast', 'Fast'], ['balanced', 'Balanced'], ['small', 'Slow, smallest file'],
+    !copy && options.mode === 'quality' && slider('Quality', options, 'quality', [20, 100], set),
+    !copy && options.mode === 'size' && number('File size (MB)', options, 'megabytes', set),
+    !copy && labelled('Encoding speed', select([['fast', 'Fast'], ['balanced', 'Balanced'], ['small', 'Slow (smallest file)'],
       ...(onCard.includes(options.codec) || options.effort === 'hardware' ? [['hardware', 'Graphics card (very fast, larger file)']] : [])], options.effort, (value) => set('effort', value))),
     ...(copy ? [] : editGroups(options, set, crop)),
     !copy && group('Speed & Frames', options.speed !== 100 || options.fps > 0 || options.reverse || options.deinterlace || options.fade_in > 0 || options.fade_out > 0,
-      slider('SPEED', options, 'speed', [25, 400], set),
-      labelled('FRAMES PER SECOND', select([[0, 'Keep'], [15, '15'], [24, '24'], [25, '25'], [30, '30'], [50, '50'], [60, '60']], options.fps, (value) => set('fps', Number(value)))),
+      slider('Speed', options, 'speed', [25, 400], set),
+      labelled('Frames per second', select([[0, 'Keep'], [15, '15'], [24, '24'], [25, '25'], [30, '30'], [50, '50'], [60, '60']], options.fps, (value) => set('fps', Number(value)))),
       checkbox('Play backwards', options.reverse, (value) => set('reverse', value)),
       checkbox('Remove stripes of old TV recordings', options.deinterlace, (value) => set('deinterlace', value)),
-      h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('FADE IN (MS)', options, 'fade_in', set), number('FADE OUT (MS)', options, 'fade_out', set))),
+      h('div', { class: 'grid grid-cols-2 gap-gutter-sm' }, number('Fade in (ms)', options, 'fade_in', set), number('Fade out (ms)', options, 'fade_out', set))),
     sound(options, set, facts, copy),
     subtitles(options, set, facts, copy),
     !copy && group('Watermark', Boolean(options.watermark),
       chooser('image', options, 'watermark', set),
-      options.watermark && labelled('PLACE', select(PLACES, options.watermark_place, (value) => set('watermark_place', value))),
-      options.watermark && slider('WIDTH', options, 'watermark_size', [2, 100], set),
-      options.watermark && slider('VISIBILITY', options, 'watermark_opacity', [5, 100], set)),
+      options.watermark && labelled('Place', select(PLACES, options.watermark_place, (value) => set('watermark_place', value))),
+      options.watermark && slider('Width', options, 'watermark_size', [2, 100], set),
+      options.watermark && slider('Visibility', options, 'watermark_opacity', [5, 100], set)),
     checkbox('Keep title, date and other metadata', options.metadata, (value) => set('metadata', value)),
   ].filter(Boolean);
 }
@@ -95,12 +95,12 @@ function extra(videos) {
   const files = state.files.filter((file) => file.kind === 'subtitle');
   if (!files.length && !videos.length) return [];
   const start = (paths) => async () => {
-    if (await request('submit', 'subtitles.convert', paths, convert) !== undefined) toast(`${plural(paths.length, 'file')} queued`);
+    if (await request('submit', 'subtitles.convert', paths, convert) !== undefined) started(plural(paths.length, 'file'));
   };
   return [h('section', { class: 'card p-gutter-lg flex flex-wrap items-end gap-gutter-md' },
     h('div', { class: 'flex-1 min-w-[240px]' }, h('h2', { class: 'font-title text-title-md' }, 'Subtitle files'),
       h('p', { class: 'text-body-sm text-dark-on-surface-variant' }, 'Convert SRT, ASS, VTT and SUB files, correct their times, or take the subtitles out of videos.')),
-    h('div', { class: 'w-40' }, labelled('SAVE AS', select([['srt', 'SRT'], ['vtt', 'VTT'], ['ass', 'ASS']], convert.format, (value) => { convert.format = value; }))),
+    h('div', { class: 'w-40' }, labelled('Save as', select([['srt', 'SRT'], ['vtt', 'VTT'], ['ass', 'ASS']], convert.format, (value) => { convert.format = value; }))),
     h('div', { class: 'w-52' }, shift(convert, 'shift', (key, value) => { convert[key] = value; })),
     files.length > 0 && button(`Convert ${plural(files.length, 'File')}`, start(files.map((file) => file.path)), true),
     videos.length > 0 && button(`Take Out of ${plural(videos.length, 'Video')}`, start(videos.map((file) => file.path))))];

@@ -1,6 +1,6 @@
 // The searchable list of everything that was processed.
 
-import { request, toast } from '../api.js';
+import { request, started } from '../api.js';
 import { button, change, empty, h, heading, iconButton, size } from '../dom.js';
 import { nameForm } from '../presets.js';
 import { listen } from '../state.js';
@@ -29,7 +29,7 @@ export function show(root) {
   });
 
   async function repeat(entry) {
-    if (await request('history_repeat', entry.id) !== undefined) toast('Queued again');
+    if (await request('history_repeat', entry.id) !== undefined) started('your file again');
   }
 
   async function remove(entry) {
@@ -54,7 +54,7 @@ export function show(root) {
       h('span', { class: 'block' }, [entry.in_format, entry.out_format].filter(Boolean).join(' → ').toUpperCase()),
       entry.status === 'done'
         ? h('span', { class: 'text-status-complete' }, `${size(entry.before)} → ${size(entry.after)} · ${change(entry.before, entry.after)}`)
-        : h('span', { class: 'text-status-error' }, 'FAILED')),
+        : h('span', { class: 'text-status-error' }, 'Failed')),
     h('div', { class: 'flex gap-gutter-xs' },
       entry.output && iconButton('open_in_new', 'Open output', () => request('history_open', entry.id)),
       entry.output && iconButton('folder_open', 'Show in folder', () => request('history_show', entry.id)),
@@ -72,7 +72,7 @@ export function show(root) {
   }
 
   const later = (delay) => { clearTimeout(timer); timer = setTimeout(load, delay); };
-  root.append(heading('Processing History', 'The newest 200 matches are shown',
+  root.append(heading('History', 'The newest 200 matches are shown',
     h('input', { type: 'search', class: 'field !w-72', placeholder: 'Search file, folder or format', 'aria-label': 'Search history',
       oninput: (event) => { text = event.target.value; later(200); } }), clear), list);
   load();

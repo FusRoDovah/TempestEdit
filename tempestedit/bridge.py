@@ -152,7 +152,7 @@ class Bridge:
         name = job.items[0].source.name if count == 1 else f"{done} of {count} files"
         self._push("success" if done == count else "error",
                    text=f"{name} finished" if done else f"{name} failed"
-                   if count == 1 else f"{name} finished")
+                   if count == 1 else f"{name} finished", job=job.id)
 
     # Files --------------------------------------------------------------
 
